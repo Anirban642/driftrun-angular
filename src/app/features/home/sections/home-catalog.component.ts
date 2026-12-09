@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { HOME_CATALOG } from '../../../data/home-catalog.data';
 
 @Component({
   selector: 'app-home-catalog',
   standalone: true,
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section id="shoes" class="catalog" aria-labelledby="catalog-title">
@@ -15,14 +17,15 @@ import { HOME_CATALOG } from '../../../data/home-catalog.data';
 
       <div class="catalog__grid">
         @for (product of products; track product.number) {
-          <article
+          <a
+            [routerLink]="['/product/regular', product.slug]"
             class="product-card"
-            tabindex="0"
-            [class.is-side-active]="activeSide() === product.number"
             [attr.aria-label]="'DRIFTRUN style ' + product.number + ', focus or swipe to view the side angle'"
+            [class.is-side-active]="activeSide() === product.number"
             (pointerdown)="onPointerDown($event)"
             (pointerup)="onPointerUp($event, product.number)"
             (pointercancel)="onPointerCancel($event)"
+            (click)="onCardClick($event)"
           >
             <div class="product-card__image">
               <img
@@ -48,9 +51,11 @@ import { HOME_CATALOG } from '../../../data/home-catalog.data';
             </div>
             <div class="product-card__meta">
               <span class="product-card__number display-type">DRIFTRUN / {{ product.number }}</span>
-              <span class="product-card__title display-type">STYLE {{ product.number }}</span>
+              <span class="product-card__title display-type">
+                STYLE {{ product.number }} · ₹{{ product.price.toLocaleString('en-IN') }}
+              </span>
             </div>
-          </article>
+          </a>
         }
       </div>
     </section>
@@ -97,10 +102,15 @@ import { HOME_CATALOG } from '../../../data/home-catalog.data';
     }
 
     .product-card {
+      display: block;
       min-width: 0;
       background: #111312;
       color: #f4f3ef;
       touch-action: pan-y;
+    }
+
+    .product-card:focus-visible {
+      outline-color: var(--color-ink);
     }
 
     .product-card__image {
@@ -263,6 +273,7 @@ export class HomeCatalogComponent {
   readonly activeSide = signal<string | null>(null);
 
   private readonly touchStarts = new Map<number, { x: number; y: number }>();
+  private blockTapUntil = 0;
 
   onPointerDown(event: PointerEvent): void {
     if (event.pointerType !== 'touch') return;
@@ -278,9 +289,17 @@ export class HomeCatalogComponent {
     const deltaY = event.clientY - start.y;
     if (Math.abs(deltaX) < 36 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
 
+    this.blockTapUntil = Date.now() + 500;
     this.activeSide.update((active) =>
       active === number ? null : number
     );
+  }
+
+  onCardClick(event: MouseEvent): void {
+    if (event.detail > 0 && Date.now() < this.blockTapUntil) {
+      event.preventDefault();
+      this.blockTapUntil = 0;
+    }
   }
 
   onPointerCancel(event: PointerEvent): void {

@@ -21,6 +21,14 @@ CATALOG_PRICES: dict[str, int] = {
     "offcut-01": 1799,
     "ribbed-crew-socks": 399,
     "flat-chalk-laces": 249,
+    "regular-style-01": 1799,
+    "regular-style-02": 1899,
+    "regular-style-03": 1699,
+    "regular-style-04": 1799,
+    "regular-style-05": 1699,
+    "regular-style-06": 1699,
+    "regular-style-07": 1599,
+    "regular-style-08": 1999,
 }
 
 

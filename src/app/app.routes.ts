@@ -21,6 +21,14 @@ export const routes: Routes = [
     title: 'Shoe Preview — DRIFTRUN',
   },
   {
+    path: 'product/regular/:slug',
+    loadComponent: () =>
+      import('./features/regular-product/regular-product.component').then(
+        (m) => m.RegularProductComponent
+      ),
+    title: 'Everyday Sneaker — DRIFTRUN',
+  },
+  {
     path: 'product/:slug',
     loadComponent: () =>
       import('./features/product/product.component').then((m) => m.ProductComponent),

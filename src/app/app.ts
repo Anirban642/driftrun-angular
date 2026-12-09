@@ -97,6 +97,10 @@ export class App {
 
   private isDropRoute(url: string): boolean {
     const path = url.split(/[?#]/, 1)[0];
-    return path === '/drop' || path.startsWith('/drop/');
+    return (
+      path === '/drop' ||
+      path.startsWith('/drop/') ||
+      path === '/product/offcut-01'
+    );
   }
 }

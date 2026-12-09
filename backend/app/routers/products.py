@@ -3,40 +3,52 @@ from ..db import get_db
 
 router = APIRouter(prefix="/api/products", tags=["Products"])
 
+OFFCUT_STOCK = {
+    "6": 12, "6_5": 12, "7": 12, "7_5": 12,
+    "8": 12, "8_5": 12, "9": 12, "9_5": 12,
+    "10": 12, "10_5": 12, "11": 12, "11_5": 12,
+    "12": 12, "12_5": 12, "13": 12,
+}
+
+REGULAR_STYLE_PRICES = [1799, 1899, 1699, 1799, 1699, 1699, 1599, 1999]
+REGULAR_STYLE_NAMES = [
+    "DRIFTRUN Style 01",
+    "DRIFTRUN Style 02",
+    "DRIFTRUN Style 03",
+    "DRIFTRUN Style 04",
+    "DRIFTRUN Style 05",
+    "DRIFTRUN Style 06",
+    "DRIFTRUN Style 07",
+    "DRIFTRUN Style 08",
+]
+REGULAR_STYLE_COLORS = [
+    ("#A7AAA8", "GREY / WHITE"),
+    ("#C7193D", "RED / BLACK"),
+    ("#178B62", "GREEN / WHITE"),
+    ("#CE3241", "RED / WHITE"),
+    ("#1C1B1A", "BLACK / CREAM"),
+    ("#567B4D", "GREEN / CREAM"),
+    ("#F4F4F1", "WHITE"),
+    ("#D51E3A", "BLACK / RED"),
+]
+
+REGULAR_STYLE_STOCK = {
+    "6": 6, "6_5": 6, "7": 6, "7_5": 6,
+    "8": 6, "8_5": 6, "9": 6, "9_5": 6,
+    "10": 6, "10_5": 6, "11": 6, "11_5": 6,
+    "12": 6, "12_5": 6, "13": 6,
+}
+
 SEED_PRODUCTS = [
     {
         "slug": "offcut-01",
         "name": "Offcut 01",
-        "edition": "Edition 01 — Batch 01",
+        "edition": "EDITION 01 / LIMITED RUN",
         "price": 1799,
         "colorways": [
-            {
-                "name": "Tomato / Chalk",
-                "hex": "#D83922",
-                "stockBySize": {
-                    "6": 4, "6_5": 3, "7": 6, "7_5": 4,
-                    "8": 3, "8_5": 4, "9": 2, "9_5": 3,
-                    "10": 5, "10_5": 2, "11": 4, "12": 2,
-                },
-            },
-            {
-                "name": "Sky / Cream",
-                "hex": "#8EC5E8",
-                "stockBySize": {
-                    "6": 5, "6_5": 3, "7": 7, "7_5": 4,
-                    "8": 4, "8_5": 3, "9": 6, "9_5": 4,
-                    "10": 3, "10_5": 2, "11": 2, "12": 3,
-                },
-            },
-            {
-                "name": "Olive / Oatmeal",
-                "hex": "#546136",
-                "stockBySize": {
-                    "6": 3, "6_5": 2, "7": 5, "7_5": 3,
-                    "8": 5, "8_5": 3, "9": 4, "9_5": 2,
-                    "10": 4, "10_5": 2, "11": 3, "12": 1,
-                },
-            },
+            {"name": "Tomato / Chalk", "hex": "#D83922", "stockBySize": dict(OFFCUT_STOCK)},
+            {"name": "Cobalt / Putty", "hex": "#1B50C2", "stockBySize": dict(OFFCUT_STOCK)},
+            {"name": "Moss / Bone", "hex": "#546136", "stockBySize": dict(OFFCUT_STOCK)},
         ],
     },
     {
@@ -45,11 +57,7 @@ SEED_PRODUCTS = [
         "edition": "Essentials",
         "price": 399,
         "colorways": [
-            {
-                "name": "Chalk",
-                "hex": "#F4EFE6",
-                "stockBySize": {"6": 20, "7": 20, "8": 20, "9": 20, "10": 20, "11": 20, "12": 20},
-            }
+            {"name": "Chalk", "hex": "#F4EFE6", "stockBySize": dict(OFFCUT_STOCK)},
         ],
     },
     {
@@ -58,23 +66,56 @@ SEED_PRODUCTS = [
         "edition": "Essentials",
         "price": 249,
         "colorways": [
-            {
-                "name": "Chalk",
-                "hex": "#F4EFE6",
-                "stockBySize": {"6": 25, "7": 25, "8": 25, "9": 25, "10": 25, "11": 25, "12": 25},
-            }
+            {"name": "Chalk", "hex": "#F4EFE6", "stockBySize": dict(OFFCUT_STOCK)},
         ],
     },
 ]
+
+SEED_PRODUCTS.extend(
+    {
+        "slug": f"regular-style-{index:02d}",
+        "name": REGULAR_STYLE_NAMES[index - 1],
+        "edition": "Everyday Rotation",
+        "price": REGULAR_STYLE_PRICES[index - 1],
+        "inventoryMode": "DEMO",
+        "colorways": [
+            {
+                "name": f"Style {index:02d}",
+                "hex": REGULAR_STYLE_COLORS[index - 1][0],
+                "label": REGULAR_STYLE_COLORS[index - 1][1],
+                "stockBySize": dict(REGULAR_STYLE_STOCK),
+            }
+        ],
+    }
+    for index in range(1, 9)
+)
 
 
 async def ensure_seed_products() -> None:
     db = get_db()
     await db["products"].create_index("slug", unique=True)
     for prod in SEED_PRODUCTS:
+        existing = await db["products"].find_one({"slug": prod["slug"]}, {"_id": 0})
+        existing_colorways = {
+            colorway.get("name"): colorway
+            for colorway in (existing or {}).get("colorways", [])
+        }
+        seeded_colorways = []
+        for colorway in prod["colorways"]:
+            previous = existing_colorways.get(colorway["name"])
+            seeded_colorways.append(
+                {
+                    **colorway,
+                    "stockBySize": (
+                        previous["stockBySize"]
+                        if previous and isinstance(previous.get("stockBySize"), dict)
+                        else colorway["stockBySize"]
+                    ),
+                }
+            )
         await db["products"].update_one(
             {"slug": prod["slug"]},
-            {"$setOnInsert": prod},
+            {"$set": {**prod, "colorways": seeded_colorways}},
             upsert=True,
         )
 
