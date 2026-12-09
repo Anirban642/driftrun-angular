@@ -28,6 +28,19 @@ export interface LoginPayload {
   readonly password: string;
 }
 
+export interface SavedAddress {
+  readonly id: string;
+  readonly label: string;
+  readonly fullName: string;
+  readonly phone: string;
+  readonly pincode: string;
+  readonly city: string;
+  readonly address: string;
+  readonly isDefault: boolean;
+}
+
+export type NewSavedAddress = Omit<SavedAddress, 'id'>;
+
 const TOKEN_STORAGE_KEY = 'driftrun_access_token_v1';
 const USER_STORAGE_KEY = 'driftrun_user_v1';
 
@@ -83,10 +96,50 @@ export class AuthService {
   logout(): void {
     this.token.set(null);
     this.user.set(null);
+    this.addresses.set([]);
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
       window.localStorage.removeItem(USER_STORAGE_KEY);
     }
+  }
+
+  readonly addresses = signal<SavedAddress[]>([]);
+
+  async loadAddresses(): Promise<SavedAddress[]> {
+    if (!this.isAuthenticated()) return [];
+    try {
+      const list = await firstValueFrom(
+        this.http.get<SavedAddress[]>(`${environment.apiUrl}/auth/addresses`)
+      );
+      this.addresses.set(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }
+
+  async saveAddress(payload: NewSavedAddress): Promise<SavedAddress[]> {
+    const list = await firstValueFrom(
+      this.http.post<SavedAddress[]>(`${environment.apiUrl}/auth/addresses`, payload)
+    );
+    this.addresses.set(list);
+    return list;
+  }
+
+  async deleteAddress(addressId: string): Promise<SavedAddress[]> {
+    const list = await firstValueFrom(
+      this.http.delete<SavedAddress[]>(`${environment.apiUrl}/auth/addresses/${addressId}`)
+    );
+    this.addresses.set(list);
+    return list;
+  }
+
+  async setDefaultAddress(addressId: string): Promise<SavedAddress[]> {
+    const list = await firstValueFrom(
+      this.http.patch<SavedAddress[]>(`${environment.apiUrl}/auth/addresses/${addressId}/default`, {})
+    );
+    this.addresses.set(list);
+    return list;
   }
 
   private persistSession(res: AuthResponse): void {

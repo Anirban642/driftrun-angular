@@ -1,21 +1,27 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { CartService } from '../../core/services/cart.service';
 import { ScrollService } from '../../core/services/scroll.service';
+import { ThemeTintService } from '../../core/services/theme-tint.service';
 import { OFFCUT_01 } from '../../data/products.data';
 import { ShoeColorway } from '../../models/product.model';
 import { ButtonComponent } from '../../shared/components/button/button.component';
-import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-artwork.component';
+import { ShoeAngleViewerComponent } from '../../shared/components/shoe-angle-viewer/shoe-angle-viewer.component';
 import { StickerComponent } from '../../shared/components/sticker/sticker.component';
 import { MagnetDirective } from '../../shared/directives/magnet.directive';
+import { ProductDetailsComponent } from './sections/product-details.component';
 
 interface PairAccessory {
   readonly id: string;
@@ -58,16 +64,21 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
     RouterLink,
     FormsModule,
     ButtonComponent,
-    ShoeArtworkComponent,
+    ShoeAngleViewerComponent,
     StickerComponent,
     MagnetDirective,
+    ProductDetailsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="pdp" aria-labelledby="pdp-title">
       <!-- Top Split: Visual Panel + Configurator -->
       <div class="pdp__grid">
-        <div class="pdp__gallery" [style.background-color]="selectedColorway().bgHex">
+        <div
+          class="pdp__gallery"
+          [class.is-glitching]="colorwayGlitching()"
+          [style.background-color]="selectedColorway().bgHex"
+        >
           <div class="pdp__gallery-meta">
             <span>{{ product.code }} / {{ product.edition }}</span>
             <span>{{ product.weightGrams }}G &bull; {{ product.dropMm }}MM DROP</span>
@@ -75,7 +86,7 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
 
           <div class="pdp__panel" [style.background-color]="selectedColorway().panelHex">
             <div class="pdp__shoe">
-              <app-shoe-artwork
+              <app-shoe-angle-viewer
                 [imageUrl]="selectedColorway().imageUrl"
                 [alt]="product.name + ' in ' + selectedColorway().name"
                 [upperHex]="selectedColorway().upperHex"
@@ -83,6 +94,20 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
                 [soleHex]="selectedColorway().soleHex"
               />
             </div>
+          </div>
+
+          <div class="pdp__quick-sizes" role="group" aria-label="Available quick sizes">
+            @for (sz of quickSizes(); track sz) {
+              <button
+                type="button"
+                class="pdp__quick-size display-type"
+                [class.is-selected]="selectedSize() === sz"
+                [attr.aria-label]="'US ' + sz + ', ' + getStock(sz) + ' available'"
+                (click)="selectSize(sz)"
+              >
+                US {{ sz }}
+              </button>
+            }
           </div>
 
           <app-sticker class="pdp__sticker" [text]="product.stickerText" />
@@ -144,7 +169,7 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
                   @if (stock === 0) {
                     <span class="size-btn__tag size-btn__tag--out">OUT</span>
                   } @else if (stock <= 2) {
-                    <span class="size-btn__tag size-btn__tag--low">2 LEFT</span>
+                    <span class="size-btn__tag size-btn__tag--low">{{ getStock(sz) }} LEFT</span>
                   }
                 </button>
               }
@@ -245,7 +270,13 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
                   <span class="accordion__icon">{{ openSpecIndex() === i ? '−' : '+' }}</span>
                 </button>
                 @if (openSpecIndex() === i) {
-                  <p class="accordion__body">{{ spec.content }}</p>
+                  <p
+                    class="accordion__body"
+                    animate.enter="accordion-enter"
+                    animate.leave="accordion-leave"
+                  >
+                    {{ spec.content }}
+                  </p>
                 }
               </div>
             }
@@ -253,10 +284,25 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
         </div>
       </div>
 
+      <app-product-details />
+
       <!-- Size & Fit Guide Modal -->
       @if (sizeGuideOpen()) {
-        <div class="modal-backdrop" (click)="sizeGuideOpen.set(false)" aria-hidden="true"></div>
-        <div class="size-modal" role="dialog" aria-modal="true" aria-labelledby="size-guide-title">
+        <div
+          class="modal-backdrop"
+          animate.enter="modal-backdrop-enter"
+          animate.leave="modal-backdrop-leave"
+          (click)="sizeGuideOpen.set(false)"
+          aria-hidden="true"
+        ></div>
+        <div
+          class="size-modal"
+          animate.enter="modal-enter"
+          animate.leave="modal-leave"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="size-guide-title"
+        >
           <div class="size-modal__head">
             <div>
               <span class="pdp__kicker">DRIFTRUN FIT LAB</span>
@@ -436,6 +482,30 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
       transition: background-color 320ms var(--ease-smooth);
     }
 
+    .pdp__gallery::after {
+      content: '';
+      position: absolute;
+      z-index: 4;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 8px,
+        rgba(244, 239, 230, 0.22) 8px 10px
+      );
+    }
+
+    .pdp__gallery.is-glitching::after {
+      animation: colorwayGlitch 460ms steps(2, end) both;
+    }
+
+    @keyframes colorwayGlitch {
+      0%, 100% { opacity: 0; transform: translateX(0); }
+      35% { opacity: 0.75; transform: translateX(-8px); }
+      70% { opacity: 0.35; transform: translateX(6px); }
+    }
+
     @media (min-width: 810px) {
       .pdp__gallery {
         padding: var(--space-6) var(--gutter-tablet) var(--space-8);
@@ -469,6 +539,58 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
 
     .pdp__shoe {
       width: 106%;
+    }
+
+    .pdp__quick-sizes {
+      position: absolute;
+      left: var(--gutter-mobile);
+      right: var(--gutter-mobile);
+      bottom: calc(var(--space-8) + 32px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .pdp__gallery:hover .pdp__quick-sizes,
+    .pdp__gallery:focus-within .pdp__quick-sizes {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    @media (hover: none) {
+      .pdp__quick-sizes {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+    }
+
+    .pdp__quick-size {
+      padding: 6px 9px;
+      border: 1px solid var(--color-ink);
+      border-radius: 999px;
+      background: var(--color-cream);
+      color: var(--color-ink);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pdp__quick-sizes {
+        transition: none;
+        transform: none;
+      }
+    }
+
+    .pdp__quick-size.is-selected {
+      background: var(--color-ink);
+      color: var(--color-cream);
     }
 
     .pdp__sticker {
@@ -654,7 +776,7 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
 
     .waitlist-box {
       border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -752,7 +874,7 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
     /* Pincode Checker */
     .pincode-box {
       border: 1px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
@@ -839,7 +961,7 @@ const STOCK_BY_COLORWAY: Record<string, Record<number, number>> = {
 
     .fit-finder {
       border: 1px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -1159,6 +1281,12 @@ export class ProductComponent implements OnInit {
   private readonly cart = inject(CartService);
   private readonly scroll = inject(ScrollService);
   private readonly route = inject(ActivatedRoute);
+  private readonly http = inject(HttpClient);
+  private readonly tint = inject(ThemeTintService);
+  private readonly destroyRef = inject(DestroyRef);
+  private colorwayGlitchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly liveStockMap = signal<Record<string, Record<string, number>>>({});
 
   readonly product = OFFCUT_01;
   readonly sizeChart = SIZE_CHART;
@@ -1166,6 +1294,7 @@ export class ProductComponent implements OnInit {
   readonly selectedSize = signal<number>(9);
   readonly openSpecIndex = signal<number | null>(0);
   readonly justAdded = signal<boolean>(false);
+  readonly colorwayGlitching = signal<boolean>(false);
 
   readonly sizeGuideOpen = signal<boolean>(false);
   footLengthCm = 27.0;
@@ -1180,6 +1309,7 @@ export class ProductComponent implements OnInit {
   readonly showStickyBar = computed(() => this.scroll.scrollY() > 420);
 
   readonly selectedStock = computed(() => this.getStock(this.selectedSize()));
+  readonly quickSizes = computed(() => this.product.sizes.filter((size) => this.getStock(size) > 0));
 
   readonly accessories: readonly PairAccessory[] = [
     {
@@ -1203,19 +1333,65 @@ export class ProductComponent implements OnInit {
       const colorId = params.get('color');
       if (colorId) {
         const match = this.product.colorways.find((c) => c.id === colorId);
-        if (match) this.selectedColorway.set(match);
+        if (match) {
+          this.selectedColorway.set(match);
+          this.tint.setTint(match.id);
+        }
+      } else {
+        this.tint.setTint(this.selectedColorway().id);
       }
+      const size = Number(params.get('size'));
+      if (this.product.sizes.includes(size)) this.selectedSize.set(size);
     });
+    this.destroyRef.onDestroy(() => {
+      if (this.colorwayGlitchTimer) clearTimeout(this.colorwayGlitchTimer);
+    });
+    void this.fetchLiveStock();
+  }
+
+  private async fetchLiveStock(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{
+          colorways?: Array<{ name: string; stockBySize?: Record<string, number> }>;
+        }>(`${environment.apiUrl}/products/offcut-01`)
+      );
+      if (res?.colorways) {
+        const next: Record<string, Record<string, number>> = {};
+        for (const cw of res.colorways) {
+          if (cw.name && cw.stockBySize) {
+            next[cw.name.toLowerCase()] = cw.stockBySize;
+          }
+        }
+        this.liveStockMap.set(next);
+      }
+    } catch {
+      // Fallback to local batch stock map if backend is unreachable
+    }
   }
 
   getStock(size: number): number {
+    const cwKey = this.selectedColorway().name.toLowerCase();
+    const sizeKey = String(size).replace('.', '_');
+    const live = this.liveStockMap()[cwKey]?.[sizeKey];
+    if (typeof live === 'number') {
+      return live;
+    }
     const map = STOCK_BY_COLORWAY[this.selectedColorway().id] ?? {};
     return map[size] ?? 6;
   }
 
   selectColorway(cw: ShoeColorway): void {
+    if (cw.id === this.selectedColorway().id) return;
     this.selectedColorway.set(cw);
+    this.tint.setTint(cw.id);
     this.waitlistSaved.set(false);
+    this.colorwayGlitching.set(true);
+    if (this.colorwayGlitchTimer) clearTimeout(this.colorwayGlitchTimer);
+    this.colorwayGlitchTimer = setTimeout(() => {
+      this.colorwayGlitching.set(false);
+      this.colorwayGlitchTimer = null;
+    }, 500);
   }
 
   selectSize(sz: number): void {

@@ -1,624 +1,572 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  HostListener,
-  OnInit,
-  ViewChild,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { OFFCUT_01 } from '../../data/products.data';
-import { ShoeColorway } from '../../models/product.model';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { CartService } from '../../core/services/cart.service';
+import { OFFCUT_01 } from '../../data/products.data';
+import { MarqueeComponent } from '../../shared/components/marquee/marquee.component';
+import { ShoeAngleViewerComponent } from '../../shared/components/shoe-angle-viewer/shoe-angle-viewer.component';
+import { StitchLineComponent } from '../../shared/components/stitch-line/stitch-line.component';
+import { MagnetDirective } from '../../shared/directives/magnet.directive';
+import { StampFeedbackDirective } from '../../shared/directives/stamp-feedback.directive';
 
 @Component({
   selector: 'app-drop',
   standalone: true,
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    MarqueeComponent,
+    ShoeAngleViewerComponent,
+    StitchLineComponent,
+    MagnetDirective,
+    StampFeedbackDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="drop-page">
-      <!-- 220vh Pinned Color-Shifting Runway Stage -->
-      <section
-        #runwayRef
-        class="runway"
-        [style.background-color]="activeColorway().bgHex"
-        aria-label="Edition 01 interactive colorway showcase"
-      >
-        <div class="runway__sticky">
-          <div class="runway__top">
-            <span class="runway__code">
-              {{ product.code }} / {{ product.edition }} — THREE COLORWAYS
-            </span>
-            <span class="runway__hint">SCROLL OR PICK A COLORWAY</span>
-          </div>
+    <!-- 1. Drop Poster Hero -->
+    <section class="drop-hero" data-reveal-exit>
+      <span class="drop-kicker display-type">EDITION 01 · RELEASE 001</span>
+      <h1 class="drop-title display-type">THE OFFCUT 01 DROP</h1>
+      <p class="drop-sub">
+        Three colorways cut from studio offcuts. ₹{{ product.price.toLocaleString('en-IN') }} per pair.
+      </p>
+      <a routerLink="/product/offcut-01" class="drop-cta display-type" appMagnet>
+        SHOP NOW — ₹{{ product.price.toLocaleString('en-IN') }}
+      </a>
+    </section>
 
-          <div class="runway__grid">
-            <div class="runway__copy">
-              <span class="runway__index">0{{ activeIndex() + 1 }} / 0{{ product.colorways.length }}</span>
-              <h1 class="runway__title">THE<br />DROP.</h1>
-              <p class="runway__name">{{ product.name }} — {{ activeColorway().name }}</p>
-              <p class="runway__tagline">{{ activeColorway().tagline }}</p>
+    <app-marquee
+      text="OFFCUT 01 · DROP 001 · THREE COLORWAYS · LIVE SIZE AVAILABILITY · ALL-INDIA DISPATCH ·"
+    />
 
-              <div class="runway__swatches" role="tablist" aria-label="Colorway selector">
-                @for (cw of product.colorways; track cw.id; let i = $index) {
-                  <button
-                    type="button"
-                    role="tab"
-                    class="swatch"
-                    [class.swatch--active]="activeIndex() === i"
-                    [attr.aria-selected]="activeIndex() === i"
-                    (click)="selectColorway(i)"
-                  >
-                    <span class="swatch__dot" [style.background-color]="cw.upperHex"></span>
-                    <span>{{ cw.name }}</span>
-                  </button>
-                }
-              </div>
+    <app-stitch-line />
 
-              <div class="runway__actions">
-                <a
-                  [routerLink]="['/product', product.slug]"
-                  [queryParams]="{ color: activeColorway().id }"
-                  class="btn btn--ink"
-                >
-                  Inspect &amp; Size — ₹{{ product.price.toLocaleString("en-IN") }}
-                </a>
-                <button type="button" class="btn btn--outline" (click)="quickAdd(activeColorway())">
-                  Quick Add US 10
-                </button>
-              </div>
-            </div>
-
-            <div class="runway__stage">
-              <div class="runway__badge">{{ product.stickerText }}</div>
-              <div class="runway__viewport">
-                @for (cw of product.colorways; track cw.id; let i = $index) {
-                  <img
-                    [src]="cw.imageUrl"
-                    [alt]="product.name + ' in ' + cw.name"
-                    class="runway__shoe"
-                    [class.runway__shoe--active]="activeIndex() === i"
-                    [style.transform]="getShoeTransform(cw.id)"
-                  />
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- All 3 Colorways Editorial Lineup -->
-      <section class="lineup" aria-label="All Edition 01 colorways">
-        <div class="lineup__header">
-          <div>
-            <span class="eyebrow">EDITION 01 LINEUP</span>
-            <h2 class="lineup__title">Three deadstock runs.</h2>
-          </div>
-          <p class="lineup__sub">
-            Cut from surplus tannery suede lots. Once a batch sells through, the exact shade is retired.
-          </p>
-        </div>
-
-        <div class="lineup__grid">
-          @for (cw of product.colorways; track cw.id) {
-            <article class="card">
-              <a
-                [routerLink]="['/product', product.slug]"
-                [queryParams]="{ color: cw.id }"
-                class="card__media"
-                [style.background-color]="cw.bgHex"
-              >
-                <img
-                  [src]="cw.imageUrl"
-                  [alt]="product.name + ' in ' + cw.name"
-                  class="card__img"
-                  [class.card__img--tomato]="cw.id === 'tomato'"
-                  [class.card__img--moss]="cw.id === 'moss'"
-                />
-                <span class="card__pill">LIMITED RUN</span>
-              </a>
-
-              <div class="card__body">
-                <div class="card__meta">
-                  <h3 class="card__name">{{ product.name }} — {{ cw.name }}</h3>
-                  <span class="card__price">₹{{ product.price.toLocaleString("en-IN") }}</span>
-                </div>
-                <p class="card__desc">{{ cw.tagline }}</p>
-                <div class="card__footer">
+    <!-- 2. Three Colorway Chapters (Sticky Stacked) -->
+    <section class="chapters" aria-label="Colorway chapters">
+      @for (cw of product.colorways; track cw.id; let i = $index) {
+        <article class="chapter" data-reveal-item [style.background-color]="cw.bgHex">
+          <div class="chapter__info">
+            <span class="chapter__num display-type">0{{ i + 1 }} / 03</span>
+            <h2 class="chapter__name display-type">{{ cw.name.toUpperCase() }}</h2>
+            <p class="chapter__tag">{{ cw.tagline }}</p>
+            <a
+              [routerLink]="['/product/offcut-01']"
+              [queryParams]="{ color: cw.id }"
+              class="chapter__link display-type"
+            >
+              SELECT {{ cw.name.toUpperCase() }} →
+            </a>
+            <div class="chapter__quick-sizes" aria-label="Available quick sizes">
+              @for (sz of product.sizes; track sz) {
+                @if (getStock(sz, cw) > 0) {
                   <a
-                    [routerLink]="['/product', product.slug]"
-                    [queryParams]="{ color: cw.id }"
-                    class="card__link"
+                    [routerLink]="['/product/offcut-01']"
+                    [queryParams]="{ color: cw.id, size: sz }"
+                    class="chapter__quick-size display-type"
+                    [attr.aria-label]="'US ' + sz + ', ' + getStock(sz, cw) + ' available'"
                   >
-                    Select Size →
+                    US {{ sz }}
                   </a>
-                  <button type="button" class="card__quick" (click)="quickAdd(cw)">
-                    + Bag (US 10)
-                  </button>
-                </div>
-              </div>
-            </article>
+                }
+              }
+            </div>
+          </div>
+          <div
+            class="chapter__art"
+            data-cursor="VIEW"
+            role="link"
+            tabindex="-1"
+            (click)="openProduct(cw.id)"
+            (keydown.enter)="openProduct(cw.id)"
+          >
+            <app-shoe-angle-viewer
+              [imageUrl]="cw.dropImageUrl"
+              [alt]="cw.name"
+              [upperHex]="cw.upperHex"
+              [accentHex]="cw.accentHex"
+              [soleHex]="cw.soleHex"
+            />
+          </div>
+        </article>
+      }
+    </section>
+
+    <app-stitch-line />
+
+    <!-- 3. Compare Colorways Table -->
+    <section class="drop-sec" aria-labelledby="compare-heading" data-reveal-stagger="0.08">
+      <h2 id="compare-heading" class="sec-title display-type">COMPARE COLORWAYS</h2>
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>COLORWAY</th>
+              <th>UPPER</th>
+              <th>FOXING</th>
+              <th>PRICE</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cw of product.colorways; track cw.id) {
+              <tr data-reveal-item>
+                <td class="display-type">{{ cw.name }}</td>
+                <td>{{ cw.tagline }}</td>
+                <td>Chalk Vulcanized</td>
+                <td class="display-type">₹{{ product.price.toLocaleString('en-IN') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <app-stitch-line />
+
+    <!-- 4. Live Size Availability Wall from MongoDB -->
+    <section class="drop-sec" aria-labelledby="wall-heading">
+      <div class="wall-head">
+        <h2 id="wall-heading" class="sec-title display-type">LIVE SIZE AVAILABILITY</h2>
+        <div class="wall-tabs">
+          @for (cw of product.colorways; track cw.id) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="selectedCw().id === cw.id"
+              class="wall-tab display-type"
+              [class.is-active]="selectedCw().id === cw.id"
+              (click)="selectedCw.set(cw)"
+            >
+              {{ cw.name }}
+            </button>
           }
         </div>
-      </section>
-    </div>
+      </div>
+
+      @for (cw of [selectedCw()]; track cw.id) {
+        <div class="size-wall" animate.enter="tab-enter" animate.leave="tab-leave">
+          @for (sz of product.sizes; track sz) {
+            <div class="wall-cell" [class.is-out]="getStock(sz, cw) === 0">
+              <span class="wall-cell__size display-type">US {{ sz }}</span>
+              <span class="wall-cell__qty">
+                {{ getStock(sz, cw) === 0 ? 'SOLD OUT' : getStock(sz, cw) + ' LEFT' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <app-stitch-line />
+
+    <!-- 5. Build-Your-Bundle Strip -->
+    <section class="bundle-strip" aria-labelledby="bundle-heading">
+      <div>
+        <span class="drop-kicker display-type">UNLOCK DRIFT50 (50% OFF ≥ ₹2,500)</span>
+        <h2 id="bundle-heading" class="sec-title display-type">BUILD YOUR STUDIO KIT</h2>
+        <p class="bundle-copy">
+          Pair Offcut 01 (₹1,799) with Heavy Rib Socks (₹399) + Spare Laces (₹249) + 1 more pair or essential to cross ₹2,500.
+        </p>
+      </div>
+      <button type="button" class="drop-cta display-type" appStampFeedback (click)="addBundle()">
+        + ADD SOCKS &amp; LACES (₹648)
+      </button>
+    </section>
+
+    <!-- 6. Shipping & Payment Facts -->
+    <section class="facts-grid" aria-label="Shipping and payment facts">
+      <div class="fact-card">
+        <h3 class="display-type">ALL-INDIA DISPATCH</h3>
+        <p>Tracked courier across serviceable Indian pincodes.</p>
+      </div>
+      <div class="fact-card">
+        <h3 class="display-type">UPI · CARD · COD</h3>
+        <p>Instant Razorpay checkout or Cash on Delivery.</p>
+      </div>
+      <div class="fact-card">
+        <h3 class="display-type">SELF-SERVICE CANCEL</h3>
+        <p>Cancel directly from /account before dispatch.</p>
+      </div>
+    </section>
+
+    <!-- 7. Closing CTA -->
+    <section class="drop-close">
+      <h2 class="drop-close__title display-type">READY FOR LOOSE PLANS?</h2>
+      <a routerLink="/product/offcut-01" class="drop-cta display-type" appMagnet>
+        GO TO PRODUCT PAGE
+      </a>
+    </section>
   `,
   styles: `
-    .drop-page {
-      background: var(--color-cream);
-      color: var(--color-ink);
-    }
-
-    .runway {
-      position: relative;
-      height: 220vh;
-      transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .runway__sticky {
-      position: sticky;
-      top: var(--nav-height);
-      height: calc(100vh - var(--nav-height));
-      padding: var(--space-4) var(--gutter-desktop) var(--space-5);
+    .drop-hero {
+      padding: clamp(48px, 8vw, 96px) clamp(16px, 4vw, 64px);
+      background: var(--color-ink);
+      color: var(--color-cream);
+      text-align: center;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
-    }
-
-    .runway__top {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-family: var(--font-display);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #F6F2EA;
-      opacity: 0.92;
+      gap: 16px;
     }
 
-    .runway__grid {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
-      align-items: center;
-      gap: var(--space-6);
-      flex: 1;
+    .drop-kicker {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--workshop-accent, var(--color-tomato));
     }
 
-    .runway__index {
+    .drop-title {
+      margin: 0;
+      font-size: clamp(36px, 8vw, 96px);
+      line-height: 0.92;
+    }
+
+    .drop-sub {
+      margin: 0;
+      font-size: 15px;
+      max-width: 42ch;
+    }
+
+    .drop-cta {
       display: inline-block;
-      font-family: var(--font-display);
-      font-size: 0.85rem;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      color: #F6F2EA;
-      margin-bottom: var(--space-2);
-    }
-
-    .runway__title {
-      font-family: var(--font-display);
-      font-size: clamp(3.6rem, 7.2vw, 6.8rem);
-      font-weight: 900;
-      line-height: 0.9;
-      letter-spacing: -0.04em;
-      color: #F6F2EA;
-      margin: 0 0 var(--space-3);
-    }
-
-    .runway__name {
-      font-family: var(--font-display);
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: #F6F2EA;
-      margin: 0 0 6px;
-    }
-
-    .runway__tagline {
-      font-size: 0.98rem;
-      line-height: 1.55;
-      color: rgba(246, 242, 234, 0.92);
-      max-width: 40ch;
-      margin: 0 0 var(--space-4);
-    }
-
-    .runway__swatches {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: var(--space-4);
-    }
-
-    .swatch {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
-      background: rgba(246, 242, 234, 0.14);
-      color: #F6F2EA;
-      border: 1.5px solid rgba(246, 242, 234, 0.55);
+      padding: 14px 24px;
+      border: 1.5px solid var(--color-cream);
       border-radius: var(--radius-sm);
-      font-family: var(--font-display);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      cursor: pointer;
-      transition: all 180ms ease;
-    }
-
-    .swatch--active {
-      background: var(--color-ink);
+      background: var(--workshop-accent, var(--color-tomato));
       color: var(--color-cream);
-      border-color: var(--color-ink);
-    }
-
-    .swatch__dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      border: 1px solid #F6F2EA;
-    }
-
-    .runway__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 13px 22px;
-      border-radius: var(--radius-sm);
-      font-family: var(--font-display);
-      font-size: 0.82rem;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.08em;
       text-decoration: none;
       cursor: pointer;
-      transition: transform 160ms ease, background-color 160ms ease;
     }
 
-    .btn--ink {
-      background: var(--color-ink);
-      color: var(--color-cream);
-      border: 1.5px solid var(--color-ink);
-    }
-
-    .btn--outline {
-      background: transparent;
-      color: #F6F2EA;
-      border: 1.5px solid #F6F2EA;
-    }
-
-    .btn:hover {
-      transform: translateY(-2px);
-    }
-
-    .runway__stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
+    .chapters {
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
     }
 
-    .runway__viewport {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      -webkit-mask-image: radial-gradient(ellipse 86% 82% at 48% 48%, #000 74%, transparent 100%);
-      mask-image: radial-gradient(ellipse 86% 82% at 48% 48%, #000 74%, transparent 100%);
-    }
-
-    .runway__badge {
-      position: absolute;
-      top: 6%;
-      right: 6%;
-      z-index: 3;
-      padding: 6px 12px;
-      background: var(--color-sky);
-      color: var(--color-ink);
-      border: 1.5px solid var(--color-ink);
-      font-family: var(--font-display);
-      font-size: 0.72rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      transform: rotate(5deg);
-    }
-
-    .runway__shoe {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: 46% 48%;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1),
-        transform 220ms ease-out;
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-
-    .runway__shoe--active {
-      opacity: 1;
-      z-index: 2;
-    }
-
-    /* Editorial 3-Card Lineup */
-    .lineup {
-      padding: var(--space-8) var(--gutter-desktop);
-      border-top: 1px solid var(--color-ink);
-    }
-
-    .lineup__header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: var(--space-4);
-      margin-bottom: var(--space-6);
-    }
-
-    .eyebrow {
-      display: block;
-      font-family: var(--font-display);
-      font-size: 0.75rem;
-      font-weight: 800;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--color-tomato-deep);
-      margin-bottom: 8px;
-    }
-
-    .lineup__title {
-      font-family: var(--font-display);
-      font-size: clamp(2rem, 4vw, 3.2rem);
-      font-weight: 900;
-      letter-spacing: -0.03em;
-      margin: 0;
-    }
-
-    .lineup__sub {
-      max-width: 38ch;
-      font-size: 0.96rem;
-      line-height: 1.55;
-      color: var(--color-ink-muted);
-      margin: 0;
-    }
-
-    .lineup__grid {
+    .chapter {
+      position: sticky;
+      top: var(--nav-height);
+      min-height: 70vh;
+      padding: clamp(28px, 5vw, 64px) clamp(16px, 4vw, 64px);
+      border-bottom: 1.5px solid var(--color-ink);
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-4);
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: center;
     }
 
-    .card {
+    @media (min-width: 860px) {
+      .chapter {
+        grid-template-columns: 1fr 1.1fr;
+      }
+    }
+
+    .chapter__num {
+      font-size: 12px;
+      letter-spacing: 0.1em;
+    }
+
+    .chapter__name {
+      margin: 8px 0;
+      font-size: clamp(32px, 5vw, 60px);
+      line-height: 0.95;
+    }
+
+    .chapter__tag {
+      margin: 0 0 20px;
+      font-size: 14px;
+    }
+
+    .chapter__link {
+      display: inline-block;
+      padding: 10px 16px;
       border: 1.5px solid var(--color-ink);
       border-radius: var(--radius-sm);
-      overflow: hidden;
+      background: var(--color-cream);
+      color: var(--color-ink);
+      font-size: 12px;
+      text-decoration: none;
+    }
+
+    .chapter__quick-sizes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .chapter:hover .chapter__quick-sizes,
+    .chapter:focus-within .chapter__quick-sizes {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    @media (hover: none) {
+      .chapter__quick-sizes {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+    }
+
+    .chapter__quick-size {
+      padding: 6px 9px;
+      border: 1px solid var(--color-ink);
+      border-radius: 999px;
+      background: var(--color-cream);
+      color: var(--color-ink);
+      font-size: 10px;
+      text-decoration: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chapter__quick-sizes {
+        transition: none;
+        transform: none;
+      }
+    }
+
+    .drop-sec {
+      padding: clamp(36px, 5vw, 64px) clamp(16px, 4vw, 64px);
+      background: var(--color-cream);
+    }
+
+    .sec-title {
+      margin: 0 0 18px;
+      font-size: clamp(24px, 4vw, 42px);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(28, 27, 26, 0.2);
+    }
+
+    .compare-table th {
+      background: var(--color-ink);
+      color: var(--color-cream);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+
+    .wall-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .wall-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .wall-tab {
+      padding: 8px 12px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
+    }
+
+    .wall-tab.is-active {
+      background: var(--color-ink);
+      color: var(--color-cream);
+    }
+
+    .tab-enter {
+      animation: tabIn 180ms var(--ease-out-expo) both;
+    }
+
+    .tab-leave {
+      animation: tabOut 130ms ease-in both;
+    }
+
+    @keyframes tabIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes tabOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-4px); }
+    }
+
+    .size-wall {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 10px;
+    }
+
+    .wall-cell {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      padding: 12px;
       background: #FAF6EE;
       display: flex;
       flex-direction: column;
+      gap: 4px;
     }
 
-    .card__media {
-      position: relative;
-      display: block;
-      aspect-ratio: 4 / 3;
-      overflow: hidden;
+    .wall-cell.is-out {
+      opacity: 0.45;
+    }
+
+    .wall-cell__size {
+      font-size: 15px;
+    }
+
+    .wall-cell__qty {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--color-olive, #546136);
+    }
+
+    .bundle-strip {
+      padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 64px);
+      background: var(--workshop-soft, #F7DFDA);
+      border-top: 1.5px solid var(--color-ink);
+      border-bottom: 1.5px solid var(--color-ink);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .bundle-copy {
+      margin: 0;
+      max-width: 48ch;
+      font-size: 14px;
+    }
+
+    .facts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       border-bottom: 1.5px solid var(--color-ink);
     }
 
-    .card__img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: 46% 48%;
-      transform: scale(1.15);
-      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .card__img--tomato {
-      transform: scale(1.19) translateY(-6px) rotate(-6.5deg);
-    }
-
-    .card__img--moss {
-      transform: scale(1.16) translateY(-18px) rotate(-1.5deg);
-    }
-
-    .card:hover .card__img {
-      transform: scale(1.19) rotate(-2deg);
-    }
-
-    .card:hover .card__img--tomato {
-      transform: scale(1.23) translateY(-6px) rotate(-8.5deg);
-    }
-
-    .card:hover .card__img--moss {
-      transform: scale(1.2) translateY(-18px) rotate(-3.5deg);
-    }
-
-    .card__pill {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      z-index: 2;
-      padding: 4px 10px;
+    .fact-card {
+      padding: 28px clamp(16px, 4vw, 40px);
+      border-right: 1px solid rgba(28, 27, 26, 0.2);
       background: var(--color-cream);
-      color: var(--color-ink);
-      border: 1px solid var(--color-ink);
-      font-family: var(--font-display);
-      font-size: 0.68rem;
-      font-weight: 800;
-      letter-spacing: 0.07em;
     }
 
-    .card__body {
-      padding: var(--space-4);
-      display: flex;
-      flex-direction: column;
-      flex: 1;
+    .fact-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
     }
 
-    .card__meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 8px;
-    }
-
-    .card__name {
-      font-family: var(--font-display);
-      font-size: 1.05rem;
-      font-weight: 800;
+    .fact-card p {
       margin: 0;
+      font-size: 13px;
     }
 
-    .card__price {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 1rem;
-    }
-
-    .card__desc {
-      font-size: 0.9rem;
-      line-height: 1.5;
-      color: var(--color-ink-muted);
-      margin: 0 0 var(--space-4);
-      flex: 1;
-    }
-
-    .card__footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 12px;
-      border-top: 1px solid rgba(28, 27, 26, 0.16);
-    }
-
-    .card__link {
-      font-family: var(--font-display);
-      font-size: 0.8rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--color-ink);
-      text-decoration: none;
-    }
-
-    .card__quick {
+    .drop-close {
+      padding: clamp(48px, 7vw, 88px) 16px;
       background: var(--color-ink);
       color: var(--color-cream);
-      border: none;
-      border-radius: var(--radius-sm);
-      padding: 8px 12px;
-      font-family: var(--font-display);
-      font-size: 0.74rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
     }
 
-    @media (max-width: 960px) {
-      .runway {
-        height: auto;
-      }
-
-      .runway__sticky {
-        position: static;
-        height: auto;
-        padding: var(--space-5) var(--gutter-mobile);
-      }
-
-      .runway__grid {
-        grid-template-columns: 1fr;
-      }
-
-      .lineup {
-        padding: var(--space-6) var(--gutter-mobile);
-      }
-
-      .lineup__header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-
-      .lineup__grid {
-        grid-template-columns: 1fr;
-      }
+    .drop-close__title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 56px);
     }
   `,
 })
 export class DropComponent implements OnInit {
-  private readonly cart = inject(CartService);
-
-  @ViewChild('runwayRef') private runwayRef?: ElementRef<HTMLElement>;
-
   readonly product = OFFCUT_01;
-  readonly activeIndex = signal(0);
-  readonly scrollTilt = signal(0);
+  readonly selectedCw = signal(OFFCUT_01.colorways[0]);
+  readonly liveStockMap = signal<Record<string, Record<string, number>>>({});
 
-  readonly activeColorway = computed(
-    () => this.product.colorways[this.activeIndex()] ?? this.product.colorways[0]
-  );
+  private readonly http = inject(HttpClient);
+  private readonly cart = inject(CartService);
+  private readonly router = inject(Router);
 
   ngOnInit(): void {
-    this.onScroll();
+    void this.fetchLiveStock();
   }
 
-  getShoeTransform(colorwayId: string): string {
-    const floatY = Math.sin(this.scrollTilt() * 0.12) * 8;
-    const baseScale = colorwayId === 'tomato' ? 1.2 : 1.16;
-    const baseY = colorwayId === 'moss' ? -38 : colorwayId === 'tomato' ? -10 : 0;
-    const baseTilt = colorwayId === 'tomato' ? -6.5 : colorwayId === 'moss' ? -2 : 0;
-    return `scale(${baseScale}) translateY(${floatY + baseY}px) rotate(${this.scrollTilt() + baseTilt}deg)`;
+  private async fetchLiveStock(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{
+          colorways?: Array<{ name: string; stockBySize?: Record<string, number> }>;
+        }>(`${environment.apiUrl}/products/offcut-01`)
+      );
+      if (res?.colorways) {
+        const next: Record<string, Record<string, number>> = {};
+        for (const cw of res.colorways) {
+          if (cw.name && cw.stockBySize) {
+            next[cw.name.toLowerCase()] = cw.stockBySize;
+          }
+        }
+        this.liveStockMap.set(next);
+      }
+    } catch {
+      // Fallback to default 12 pairs if backend is offline
+    }
   }
 
-  @HostListener('window:scroll')
-  onScroll(): void {
-    const el = this.runwayRef?.nativeElement;
-    if (!el || window.innerWidth <= 960) return;
-
-    const rect = el.getBoundingClientRect();
-    const scrollable = rect.height - window.innerHeight;
-    if (scrollable <= 0) return;
-
-    const progress = Math.min(1, Math.max(0, -rect.top / scrollable));
-    const idx = Math.min(
-      this.product.colorways.length - 1,
-      Math.floor(progress * this.product.colorways.length)
-    );
-    this.activeIndex.set(idx);
-    this.scrollTilt.set((progress - 0.5) * -6);
+  getStock(size: number, colorway = this.selectedCw()): number {
+    const cwKey = colorway.name.toLowerCase();
+    const sizeKey = String(size).replace('.', '_');
+    const live = this.liveStockMap()[cwKey]?.[sizeKey];
+    return typeof live === 'number' ? live : 12;
   }
 
-  selectColorway(index: number): void {
-    this.activeIndex.set(index);
+  openProduct(colorwayId: string): void {
+    void this.router.navigate(['/product/offcut-01'], { queryParams: { color: colorwayId } });
   }
 
-  quickAdd(cw: ShoeColorway): void {
+  addBundle(): void {
     this.cart.addItem({
-      productSlug: this.product.slug,
-      productName: this.product.name,
-      colorwayName: cw.name,
-      colorwayHex: cw.upperHex,
-      size: 10,
-      price: this.product.price,
-      imageUrl: cw.imageUrl,
+      productSlug: 'ribbed-crew-socks',
+      productName: 'Heavy Rib Studio Socks (2-Pack)',
+      colorwayName: 'One Size',
+      colorwayHex: '#EAE4D7',
+      size: 0,
+      price: 399,
+      imageUrl: '',
     });
-    this.cart.openDrawer();
+    this.cart.addItem({
+      productSlug: 'flat-chalk-laces',
+      productName: 'Spare Woven Laces — Chalk / Tomato',
+      colorwayName: 'One Size',
+      colorwayHex: '#D83922',
+      size: 0,
+      price: 249,
+      imageUrl: '',
+    });
   }
 }

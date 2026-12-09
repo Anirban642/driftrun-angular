@@ -68,7 +68,14 @@ import { ButtonComponent } from '../button/button.component';
     </header>
 
     @if (menuOpen()) {
-      <div class="menu-overlay" role="dialog" aria-modal="true" aria-label="Site menu">
+      <div
+        class="menu-overlay"
+        animate.enter="menu-enter"
+        animate.leave="menu-leave"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Site menu"
+      >
         <div class="menu-overlay__inner">
           <nav class="menu-overlay__links" aria-label="All pages">
             @for (item of menuItems; track item.path; let i = $index) {
@@ -250,6 +257,24 @@ import { ButtonComponent } from '../button/button.component';
       background: var(--color-cream);
       border-top: 1px solid var(--color-ink);
       overflow-y: auto;
+    }
+
+    .menu-enter {
+      animation: menuIn 240ms var(--ease-out-expo) both;
+    }
+
+    .menu-leave {
+      animation: menuOut 180ms ease-in both;
+    }
+
+    @keyframes menuIn {
+      from { opacity: 0; transform: translateY(-12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes menuOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-8px); }
     }
 
     .menu-overlay__inner {

@@ -40,6 +40,15 @@ export const routes: Routes = [
     title: 'Orders — DRIFTRUN',
   },
   {
+    path: 'order-confirmed/:orderId',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/order-confirmed/order-confirmed.component').then(
+        (m) => m.OrderConfirmedComponent
+      ),
+    title: 'Order Confirmed — DRIFTRUN',
+  },
+  {
     path: 'about',
     loadComponent: () =>
       import('./features/about/about.component').then((m) => m.AboutComponent),

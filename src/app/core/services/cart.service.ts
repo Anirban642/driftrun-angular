@@ -3,6 +3,8 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { ToastService } from './toast.service';
+import { TransitionService } from './transition.service';
 
 export interface CartItem {
   readonly id: string;
@@ -57,6 +59,8 @@ const BAG_STORAGE_KEY = 'driftrun_bag_v1';
 export class CartService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly transition = inject(TransitionService);
 
   readonly items = signal<CartItem[]>(this.loadBag());
   readonly orders = signal<OrderRecord[]>([]);
@@ -118,9 +122,12 @@ export class CartService {
       next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
       return next;
     });
+    const sizeLabel = entry.size > 0 ? ` (US ${entry.size})` : '';
+    this.toast.show(`Added ${entry.productName}${sizeLabel} to bag.`);
   }
 
   updateQuantity(id: string, delta: number): void {
+    const target = this.items().find((i) => i.id === id);
     this.items.update((list) =>
       list
         .map((item) =>
@@ -128,10 +135,21 @@ export class CartService {
         )
         .filter((item) => item.quantity > 0)
     );
+    if (target) {
+      if (target.quantity + delta <= 0) {
+        this.toast.show(`Removed ${target.productName} from bag.`);
+      } else {
+        this.toast.show(`Updated ${target.productName} quantity to ${target.quantity + delta}.`);
+      }
+    }
   }
 
   removeItem(id: string): void {
+    const target = this.items().find((i) => i.id === id);
     this.items.update((list) => list.filter((item) => item.id !== id));
+    if (target) {
+      this.toast.show(`Removed ${target.productName} from bag.`);
+    }
   }
 
   async syncOrdersFromBackend(): Promise<void> {
@@ -219,6 +237,7 @@ export class CartService {
           razorpay_signature: string;
         }) => {
           try {
+            this.transition.showLoading('VERIFYING PAYMENT...');
             await firstValueFrom(
               this.http.post(`${environment.apiUrl}/orders/verify-payment`, {
                 order_id: order.orderId,
@@ -230,6 +249,8 @@ export class CartService {
             resolve();
           } catch (err) {
             reject(err);
+          } finally {
+            this.transition.hideLoading();
           }
         },
         modal: {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal }
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { CartItem, CartService, OrderRecord } from '../../core/services/cart.service';
+import { TransitionService } from '../../core/services/transition.service';
 import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-artwork.component';
 
 @Component({
@@ -182,7 +183,13 @@ import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-
       </div>
 
       @if (toastMsg()) {
-        <div class="toast-float display-type" role="status" aria-live="polite">
+        <div
+          class="toast-float display-type"
+          animate.enter="toast-enter"
+          animate.leave="toast-leave"
+          role="status"
+          aria-live="polite"
+        >
           {{ toastMsg() }}
         </div>
       }
@@ -292,7 +299,7 @@ import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-
 
     .empty-orders {
       border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: var(--space-10);
       text-align: center;
       display: flex;
@@ -317,7 +324,7 @@ import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-
 
     .order-tile {
       border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: var(--space-5);
       display: flex;
       flex-direction: column;
@@ -615,18 +622,24 @@ import { ShoeArtworkComponent } from '../../shared/components/shoe-artwork/shoe-
       font-size: 11px;
       letter-spacing: 0.03em;
       box-shadow: 0 8px 24px rgba(28, 27, 26, 0.24);
+    }
+
+    .toast-enter {
       animation: toastIn 180ms ease-out both;
     }
 
+    .toast-leave {
+      animation: toastOut 140ms ease-in both;
+    }
+
     @keyframes toastIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(8px); }
     }
   `,
 })
@@ -634,13 +647,22 @@ export class AccountComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly cart = inject(CartService);
   private readonly router = inject(Router);
+  private readonly transition = inject(TransitionService);
 
   readonly toastMsg = signal<string>('');
   readonly cancellingId = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
-    void this.cart.syncOrdersFromBackend();
+    const showCurtain = this.cart.orders().length === 0;
+    if (showCurtain) {
+      this.transition.showLoading('SYNCING ORDERS...');
+    }
+    void this.cart.syncOrdersFromBackend().finally(() => {
+      if (showCurtain) {
+        this.transition.hideLoading();
+      }
+    });
   }
 
   ngOnDestroy(): void {

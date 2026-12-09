@@ -1,3 +1,68 @@
 @use 'styles/tokens';
 @use 'styles/reset';
 @use 'styles/utilities';
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.modal-backdrop-enter {
+  animation: modalFadeIn 200ms ease both;
+}
+
+.modal-backdrop-leave {
+  animation: modalFadeOut 160ms ease both;
+}
+
+.modal-enter {
+  animation: modalIn 240ms var(--ease-out-expo) both;
+}
+
+.modal-leave {
+  animation: modalOut 160ms ease-in both;
+}
+
+.accordion-enter {
+  animation: accordionIn 220ms var(--ease-out-expo) both;
+}
+
+.accordion-leave {
+  animation: accordionOut 140ms ease-in both;
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes modalOut {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -47%) scale(0.98); }
+}
+
+@keyframes accordionIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes accordionOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-3px); }
+}

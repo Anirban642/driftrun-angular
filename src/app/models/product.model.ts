@@ -1,5 +1,7 @@
+export type ShoeColorwayId = 'tomato' | 'cobalt' | 'moss';
+
 export interface ShoeColorway {
-  readonly id: string;
+  readonly id: ShoeColorwayId;
   readonly name: string;
   readonly tagline: string;
   readonly bgHex: string;
@@ -8,6 +10,8 @@ export interface ShoeColorway {
   readonly accentHex: string;
   readonly soleHex: string;
   readonly imageUrl: string;
+  readonly dropImageUrl: string;
+  readonly angleImages?: readonly string[];
 }
 
 export interface ShoeSpec {

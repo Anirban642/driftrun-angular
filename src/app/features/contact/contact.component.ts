@@ -1,292 +1,202 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { ButtonComponent } from '../../shared/components/button/button.component';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { StitchLineComponent } from '../../shared/components/stitch-line/stitch-line.component';
+
+const REASONS = ['Order & Dispatch', 'Sizing Help', 'Payment / Refund', 'Studio Inquiry'];
 
 @Component({
   selector: 'app-contact',
   standalone: true,
-  imports: [ButtonComponent],
+  imports: [FormsModule, RouterLink, StitchLineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="contact-page" aria-labelledby="contact-heading">
-      <div class="contact-grid">
-        <div class="contact-info">
-          <span class="contact-kicker">STUDIO DESK &bull; PORTLAND, OR</span>
-          <h1 id="contact-heading" class="contact-title display-type">SAY<br />HELLO.</h1>
-          <p class="contact-copy">
-            Questions about sizing, wholesale stockists, or Edition 01 dispatch times? Send a note straight to the studio floor.
-          </p>
+    <section class="contact-hero">
+      <span class="contact-kicker display-type">STUDIO DESK</span>
+      <h1 class="contact-title display-type">SEND A POSTCARD</h1>
+      <p class="contact-sub">
+        Pick a topic below and open your mail client directly — no bots, no fake ticket queues.
+      </p>
+    </section>
 
-          <dl class="contact-meta">
-            <div>
-              <dt>ORDERS &amp; SIZING</dt>
-              <dd>support&#64;driftrun.studio</dd>
-            </div>
-            <div>
-              <dt>PRESS &amp; STOCKISTS</dt>
-              <dd>studio&#64;driftrun.studio</dd>
-            </div>
-            <div>
-              <dt>HOURS</dt>
-              <dd>Mon&ndash;Fri, 09:00&ndash;18:00 PT</dd>
-            </div>
-          </dl>
+    <app-stitch-line />
+
+    <section class="contact-grid">
+      <div class="postcard">
+        <div class="postcard__head">
+          <span class="display-type">TO: DRIFTRUN STUDIO</span>
+          <span class="postcard__stamp display-type">AIR MAIL</span>
         </div>
 
-        <div class="contact-form-wrap">
-          @if (submitted()) {
-            <div class="contact-confirm" role="status">
-              <span class="contact-badge display-type">MESSAGE LOGGED</span>
-              <h2 class="contact-confirm__title display-type">WE GOT YOUR NOTE, {{ name().toUpperCase() }}.</h2>
-              <p class="contact-copy">
-                Our studio team replies within one business day to {{ email() }}.
-              </p>
-              <app-button size="sm" (pressed)="resetForm()">Send another note</app-button>
-            </div>
-          } @else {
-            <form class="contact-form" (submit)="onSubmit($event)" novalidate>
-              <div class="field">
-                <label for="c-name">NAME</label>
-                <input
-                  id="c-name"
-                  type="text"
-                  [value]="name()"
-                  (input)="name.set(asValue($event))"
-                  placeholder="Alex Rivera"
-                  required
-                />
-              </div>
-
-              <div class="field">
-                <label for="c-email">EMAIL</label>
-                <input
-                  id="c-email"
-                  type="email"
-                  [value]="email()"
-                  (input)="email.set(asValue($event))"
-                  placeholder="alex@example.com"
-                  required
-                />
-              </div>
-
-              <div class="field">
-                <label for="c-topic">TOPIC</label>
-                <select id="c-topic" [value]="topic()" (change)="topic.set(asValue($event))">
-                  <option value="Sizing & Fit">Sizing &amp; Fit</option>
-                  <option value="Order Status">Order Status</option>
-                  <option value="Stockists & Press">Stockists &amp; Press</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="c-msg">MESSAGE</label>
-                <textarea
-                  id="c-msg"
-                  rows="4"
-                  [value]="message()"
-                  (input)="message.set(asValue($event))"
-                  placeholder="Tell us what you need..."
-                  required
-                ></textarea>
-              </div>
-
-              @if (errorMsg()) {
-                <p class="form-error" role="alert">{{ errorMsg() }}</p>
-              }
-
-              <button type="submit" class="submit-btn display-type">SEND MESSAGE</button>
-            </form>
+        <div class="reason-row">
+          @for (r of reasons; track r) {
+            <button
+              type="button"
+              class="reason-pill display-type"
+              [class.is-active]="reason() === r"
+              (click)="reason.set(r)"
+            >
+              {{ r }}
+            </button>
           }
         </div>
+
+        <textarea
+          class="postcard__msg"
+          rows="4"
+          placeholder="Write your note (include Order ID like DR-01-XXXX if applicable)..."
+          [(ngModel)]="message"
+        ></textarea>
+
+        <a [href]="mailtoHref()" class="postcard__send display-type">
+          OPEN IN MAIL APP →
+        </a>
       </div>
+
+      <aside class="contact-side">
+        <div class="side-box">
+          <h2 class="display-type">QUICK SHORTCUTS</h2>
+          <a routerLink="/account" class="side-link">Track or Cancel Order (/account) →</a>
+          <a routerLink="/faq" class="side-link">Read Sizing &amp; Payment FAQ →</a>
+        </div>
+      </aside>
     </section>
   `,
   styles: `
-    .contact-page {
+    .contact-hero {
+      padding: clamp(36px, 6vw, 72px) clamp(16px, 4vw, 64px);
       background: var(--color-cream);
-      color: var(--color-ink);
-    }
-
-    .contact-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    @media (min-width: 960px) {
-      .contact-grid {
-        grid-template-columns: 1fr 1.15fr;
-      }
-    }
-
-    .contact-info {
-      background: var(--color-tomato);
-      padding: var(--space-8) var(--gutter-mobile);
-      border-bottom: 1px solid var(--color-ink);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-
-    @media (min-width: 960px) {
-      .contact-info {
-        padding: var(--space-12) var(--gutter-tablet);
-        border-bottom: 0;
-        border-right: 1px solid var(--color-ink);
-      }
+      border-bottom: 1.5px solid var(--color-ink);
     }
 
     .contact-kicker {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--workshop-accent, var(--color-tomato));
     }
 
     .contact-title {
-      font-size: clamp(42px, 5.5vw, 76px);
-      line-height: 0.94;
+      margin: 6px 0 10px;
+      font-size: clamp(32px, 5vw, 60px);
+      line-height: 0.95;
     }
 
-    .contact-copy {
-      font-size: 13px;
-      line-height: 1.5;
-      max-width: 42ch;
+    .contact-sub {
+      margin: 0;
+      font-size: 14px;
+      max-width: 44ch;
     }
 
-    .contact-meta {
-      margin-top: var(--space-4);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      padding-top: var(--space-4);
-      border-top: 1px solid rgba(28, 27, 26, 0.35);
+    .contact-grid {
+      padding: clamp(28px, 5vw, 56px) clamp(16px, 4vw, 64px);
+      background: var(--color-cream);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
     }
 
-    .contact-meta dt {
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }
-
-    .contact-meta dd {
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .contact-form-wrap {
-      padding: var(--space-8) var(--gutter-mobile);
-    }
-
-    @media (min-width: 960px) {
-      .contact-form-wrap {
-        padding: var(--space-12) var(--gutter-desktop);
+    @media (min-width: 860px) {
+      .contact-grid {
+        grid-template-columns: 1.4fr 0.8fr;
       }
     }
 
-    .contact-form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      max-width: 520px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .field label {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-
-    .field input,
-    .field select,
-    .field textarea {
-      width: 100%;
-      padding: 10px 12px;
-      background: transparent;
-      border: 1px solid var(--color-ink);
+    .postcard {
+      border: 1.5px solid var(--color-ink);
       border-radius: var(--radius-sm);
-      font-family: var(--font-body);
-      font-size: 13px;
-      color: var(--color-ink);
+      padding: 20px;
+      background: var(--color-cream);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    .field input:focus,
-    .field select:focus,
-    .field textarea:focus {
-      outline: 2px solid var(--color-ink);
-      outline-offset: 1px;
-    }
-
-    .form-error {
+    .postcard__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 12px;
-      font-weight: 600;
-      color: var(--color-tomato-deep);
     }
 
-    .submit-btn {
-      align-self: flex-start;
-      padding: 12px 22px;
+    .postcard__stamp {
+      padding: 4px 8px;
+      border: 1.5px dashed var(--workshop-accent, var(--color-tomato));
+      color: var(--workshop-accent, var(--color-tomato));
+      font-size: 10px;
+    }
+
+    .reason-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .reason-pill {
+      padding: 7px 10px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .reason-pill.is-active {
       background: var(--color-ink);
       color: var(--color-cream);
+    }
+
+    .postcard__msg {
+      width: 100%;
+      padding: 12px;
+      border: 1.5px solid var(--color-ink);
       border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+
+    .postcard__send {
+      align-self: flex-start;
+      padding: 12px 20px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--workshop-accent, var(--color-tomato));
+      color: var(--color-cream);
       font-size: 12px;
-      letter-spacing: 0.02em;
+      text-decoration: none;
     }
 
-    .submit-btn:hover {
-      background: var(--color-tomato-deep);
-    }
-
-    .contact-confirm {
+    .side-box {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      padding: 20px;
+      background: var(--color-cream);
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-3);
-      padding: var(--space-6) 0;
+      gap: 10px;
     }
 
-    .contact-badge {
-      background: var(--color-sky);
-      border: 1px solid var(--color-ink);
-      padding: 5px 10px;
-      font-size: 10px;
+    .side-box h2 {
+      margin: 0 0 4px;
+      font-size: 16px;
     }
 
-    .contact-confirm__title {
-      font-size: clamp(24px, 3vw, 36px);
-      line-height: 1;
+    .side-link {
+      font-size: 13px;
+      color: var(--color-ink);
+      text-decoration: underline;
     }
   `,
 })
 export class ContactComponent {
-  readonly name = signal<string>('');
-  readonly email = signal<string>('');
-  readonly topic = signal<string>('Sizing & Fit');
-  readonly message = signal<string>('');
-  readonly errorMsg = signal<string>('');
-  readonly submitted = signal<boolean>(false);
+  readonly reasons = REASONS;
+  readonly reason = signal(REASONS[0]);
+  message = '';
 
-  asValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-  }
-
-  onSubmit(event: Event): void {
-    event.preventDefault();
-    if (!this.name().trim() || !this.email().includes('@') || !this.message().trim()) {
-      this.errorMsg.set('Please enter your name, a valid email address, and a message.');
-      return;
-    }
-    this.errorMsg.set('');
-    this.submitted.set(true);
-  }
-
-  resetForm(): void {
-    this.name.set('');
-    this.email.set('');
-    this.message.set('');
-    this.submitted.set(false);
+  mailtoHref(): string {
+    const subject = encodeURIComponent(`[DRIFTRUN] ${this.reason()}`);
+    const body = encodeURIComponent(this.message.trim());
+    return `mailto:hello@driftrun.in?subject=${subject}&body=${body}`;
   }
 }

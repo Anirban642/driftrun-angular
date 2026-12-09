@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, SavedAddress } from '../../../core/services/auth.service';
 import {
   CartService,
   OrderRecord,
@@ -10,7 +10,7 @@ import {
 } from '../../../core/services/cart.service';
 import { ShoeArtworkComponent } from '../shoe-artwork/shoe-artwork.component';
 
-type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
+type DrawerView = 'bag' | 'checkout' | 'orders';
 
 @Component({
   selector: 'app-cart-drawer',
@@ -19,15 +19,27 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (cart.drawerOpen()) {
-      <div class="backdrop" (click)="close()" aria-hidden="true"></div>
-      <aside class="drawer" role="dialog" aria-modal="true" aria-label="Your shopping bag">
+      <div
+        class="backdrop"
+        animate.enter="backdrop-enter"
+        animate.leave="backdrop-leave"
+        (click)="close()"
+        aria-hidden="true"
+      ></div>
+      <aside
+        class="drawer"
+        animate.enter="drawer-enter"
+        animate.leave="drawer-leave"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your shopping bag"
+      >
         <div class="drawer__head">
           <div>
             <span class="drawer__kicker">DRIFTRUN / DISPATCH</span>
             <h2 class="drawer__title display-type">
               @switch (view()) {
                 @case ('checkout') { Delivery &amp; Pay }
-                @case ('receipt') { Batch Reserved }
                 @case ('orders') { Orders ({{ cart.orders().length }}) }
                 @default { Your Bag ({{ cart.totalCount() }}) }
               }
@@ -63,12 +75,12 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
           @switch (view()) {
             @case ('orders') {
               @if (cart.orders().length === 0) {
-                <div class="drawer__empty">
+                <div class="drawer__empty" animate.enter="tab-enter" animate.leave="tab-leave">
                   <p class="drawer__empty-title display-type">No reservations yet.</p>
                   <p class="drawer__empty-sub">Completed orders are saved to your account automatically.</p>
                 </div>
               } @else {
-                <div class="orders-list">
+                <div class="orders-list" animate.enter="tab-enter" animate.leave="tab-leave">
                   @for (ord of cart.orders(); track ord.orderId) {
                     <div class="order-card">
                       <div class="order-card__top">
@@ -105,55 +117,60 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
               }
             }
 
-            @case ('receipt') {
-              @if (latestOrder(); as ord) {
-                <div class="receipt">
-                  <span class="receipt__badge display-type">ORDER {{ ord.orderId }} · {{ ord.orderStatus || 'RESERVED' }}</span>
-                  <h3 class="receipt__heading display-type">Good plans ahead, {{ ord.shipping.fullName }}.</h3>
-                  <p class="receipt__copy">
-                    Express dispatch queued for <strong>{{ ord.shipping.city }} ({{ ord.shipping.pincode }})</strong>. Estimated arrival by <strong>{{ ord.estimatedDelivery }}</strong>.
-                  </p>
-
-                  <div class="receipt__box">
-                    <div class="receipt__line">
-                      <span>PAYMENT MODE</span>
-                      <strong>{{ ord.shipping.paymentMethod === 'UPI' ? 'UPI / QR Instant' : ord.shipping.paymentMethod === 'CARD' ? 'Credit / Debit Card' : 'Cash on Delivery' }}</strong>
-                    </div>
-                    <div class="receipt__line">
-                      <span>SUBTOTAL</span>
-                      <span>₹{{ ord.subtotal.toLocaleString('en-IN') }}</span>
-                    </div>
-                    @if (ord.discount > 0) {
-                      <div class="receipt__line receipt__line--green">
-                        <span>DRIFT50 DISCOUNT</span>
-                        <span>−₹{{ ord.discount.toLocaleString('en-IN') }}</span>
-                      </div>
-                    }
-                    <div class="receipt__line receipt__line--total display-type">
-                      <span>TOTAL</span>
-                      <span>₹{{ ord.totalPaid.toLocaleString('en-IN') }}</span>
-                    </div>
-                  </div>
-
-                  <div class="receipt__actions">
-                    <button type="button" class="drawer__primary-btn display-type" (click)="resetToBag()">
-                      Continue Browsing
-                    </button>
-                    <button type="button" class="drawer__secondary-btn display-type" (click)="goToAccountOrders()">
-                      View Full Order History
-                    </button>
-                  </div>
-                </div>
-              }
-            }
-
             @case ('checkout') {
-              <form class="checkout-form" (ngSubmit)="submitOrder()">
+              <form
+                class="checkout-form"
+                animate.enter="tab-enter"
+                animate.leave="tab-leave"
+                (ngSubmit)="submitOrder()"
+              >
                 <button type="button" class="back-link display-type" (click)="view.set('bag')">
                   ← Back to Bag
                 </button>
 
-                <label class="field">
+                @if (auth.addresses().length > 0) {
+                  <div class="saved-addr-section">
+                    <div class="saved-addr-head">
+                      <span class="field__label display-type">SAVED ADDRESSES</span>
+                      <button
+                        type="button"
+                        class="saved-addr-toggle display-type"
+                        (click)="toggleNewAddressForm()"
+                      >
+                        {{ showNewAddressForm() ? 'Use Saved' : '+ Add New' }}
+                      </button>
+                    </div>
+                    <div class="saved-addr-list">
+                      @for (addr of auth.addresses(); track addr.id) {
+                        <div
+                          class="saved-addr-card"
+                          [class.is-selected]="selectedAddressId() === addr.id && !showNewAddressForm()"
+                          (click)="selectSavedAddress(addr)"
+                        >
+                          <div class="saved-addr-card__top">
+                            <span class="saved-addr-tag display-type">{{ addr.label }}</span>
+                            @if (addr.isDefault) {
+                              <span class="saved-addr-default">DEFAULT</span>
+                            }
+                            <button
+                              type="button"
+                              class="saved-addr-del"
+                              aria-label="Delete address"
+                              (click)="removeSavedAddress(addr.id, $event)"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <strong class="saved-addr-name">{{ addr.fullName }} · {{ addr.phone }}</strong>
+                          <span class="saved-addr-line">{{ addr.address }}, {{ addr.city }} — {{ addr.pincode }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (showNewAddressForm() || auth.addresses().length === 0) {
+                  <label class="field">
                   <span class="field__label display-type">FULL NAME *</span>
                   <input
                     type="text"
@@ -211,6 +228,21 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
                   />
                 </label>
 
+                <div class="save-addr-row">
+                  <label class="save-addr-check">
+                    <input type="checkbox" name="saveForFuture" [(ngModel)]="saveForFuture" />
+                    <span>Save this address</span>
+                  </label>
+                  @if (saveForFuture) {
+                    <select class="save-addr-label" name="addressLabel" [(ngModel)]="addressLabel">
+                      <option value="Home">Home</option>
+                      <option value="Work">Work</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  }
+                </div>
+                }
+
                 <div class="field">
                   <span class="field__label display-type">PAYMENT METHOD</span>
                   <div class="pay-grid">
@@ -240,12 +272,12 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
 
             @default {
               @if (cart.items().length === 0) {
-                <div class="drawer__empty">
+                <div class="drawer__empty" animate.enter="tab-enter" animate.leave="tab-leave">
                   <p class="drawer__empty-title display-type">Your bag is empty.</p>
                   <p class="drawer__empty-sub">Pick a colorway from Edition 01 — Offcut 01 (₹1,799) to get started.</p>
                 </div>
               } @else {
-                <ul class="bag-list">
+                <ul class="bag-list" animate.enter="tab-enter" animate.leave="tab-leave">
                   @for (item of cart.items(); track item.id) {
                     <li class="bag-item">
                       <div class="bag-item__thumb">
@@ -312,7 +344,6 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       inset: 0;
       z-index: var(--z-drawer);
       background: rgba(28, 27, 26, 0.48);
-      animation: fadeIn 220ms ease both;
     }
 
     .drawer {
@@ -327,7 +358,30 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       border-left: 1px solid var(--color-ink);
       display: flex;
       flex-direction: column;
+    }
+
+    .backdrop-enter {
+      animation: fadeIn 220ms ease both;
+    }
+
+    .backdrop-leave {
+      animation: fadeOut 180ms ease both;
+    }
+
+    .drawer-enter {
       animation: slideInRight 340ms var(--ease-out-expo) both;
+    }
+
+    .drawer-leave {
+      animation: slideOutRight 260ms var(--ease-out-expo) both;
+    }
+
+    .tab-enter {
+      animation: tabIn 180ms var(--ease-out-expo) both;
+    }
+
+    .tab-leave {
+      animation: tabOut 130ms ease-in both;
     }
 
     @keyframes fadeIn {
@@ -335,9 +389,29 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       to { opacity: 1; }
     }
 
+    @keyframes fadeOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
     @keyframes slideInRight {
       from { transform: translateX(100%); }
       to { transform: translateX(0); }
+    }
+
+    @keyframes slideOutRight {
+      from { transform: translateX(0); }
+      to { transform: translateX(100%); }
+    }
+
+    @keyframes tabIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes tabOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-4px); }
     }
 
     .drawer__head {
@@ -581,6 +655,140 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       gap: 14px;
     }
 
+    .saved-addr-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .saved-addr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .saved-addr-toggle {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--color-tomato);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .saved-addr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .saved-addr-card {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      background: var(--color-cream);
+      transition: background 150ms ease, box-shadow 150ms ease;
+    }
+
+    .saved-addr-card.is-selected {
+      background: rgba(216, 57, 34, 0.08);
+      box-shadow: 3px 3px 0 var(--color-ink);
+    }
+
+    .saved-addr-card__top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .saved-addr-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border: 1px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-ink);
+      color: var(--color-cream);
+    }
+
+    .saved-addr-default {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--color-olive);
+      letter-spacing: 0.06em;
+    }
+
+    .saved-addr-del {
+      margin-left: auto;
+      background: none;
+      border: none;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--color-ink);
+      opacity: 0.6;
+    }
+
+    .saved-addr-del:hover {
+      opacity: 1;
+      color: var(--color-tomato);
+    }
+
+    .saved-addr-name {
+      font-size: 13px;
+      color: var(--color-ink);
+    }
+
+    .saved-addr-line {
+      font-size: 12px;
+      color: var(--color-ink-muted, #5c5852);
+    }
+
+    .save-addr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.45);
+      font-size: 12px;
+    }
+
+    .save-addr-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+
+    .save-addr-check input[type='checkbox'] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--color-tomato);
+      cursor: pointer;
+    }
+
+    .save-addr-label {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      color: var(--color-ink);
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .back-link {
       align-self: flex-start;
       font-size: 10px;
@@ -611,7 +819,7 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
     .field input {
       width: 100%;
       padding: 10px 12px;
-      background: #FAF6EE;
+      background: var(--color-cream);
       border: 1.5px solid var(--color-ink);
       border-radius: var(--radius-sm);
       font-size: 13px;
@@ -628,7 +836,7 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       padding: 10px 8px;
       border: 1.5px solid var(--color-ink);
       border-radius: var(--radius-sm);
-      background: #FAF6EE;
+      background: var(--color-cream);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -657,64 +865,6 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
       color: #D83922;
     }
 
-    .receipt {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .receipt__badge {
-      align-self: flex-start;
-      background: #546136;
-      color: #F4EFE6;
-      padding: 5px 10px;
-      font-size: 10px;
-      font-weight: 800;
-    }
-
-    .receipt__heading {
-      font-size: 26px;
-      line-height: 1.02;
-    }
-
-    .receipt__copy {
-      font-size: 12px;
-      line-height: 1.5;
-    }
-
-    .receipt__box {
-      border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .receipt__line {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-    }
-
-    .receipt__line--green {
-      color: #546136;
-      font-weight: 700;
-    }
-
-    .receipt__line--total {
-      padding-top: 8px;
-      border-top: 1px solid rgba(28, 27, 26, 0.2);
-      font-size: 14px;
-    }
-
-    .receipt__actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 6px;
-    }
-
     .orders-list {
       display: flex;
       flex-direction: column;
@@ -723,7 +873,7 @@ type DrawerView = 'bag' | 'checkout' | 'receipt' | 'orders';
 
     .order-card {
       border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: 14px;
       display: flex;
       flex-direction: column;
@@ -814,6 +964,10 @@ export class CartDrawerComponent {
   pincode = '';
   city = '';
   address = '';
+  saveForFuture = true;
+  addressLabel = 'Home';
+  readonly selectedAddressId = signal<string | null>(null);
+  readonly showNewAddressForm = signal<boolean>(false);
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
@@ -821,9 +975,6 @@ export class CartDrawerComponent {
   }
 
   close(): void {
-    if (this.view() === 'receipt') {
-      this.view.set('bag');
-    }
     this.cart.closeDrawer();
   }
 
@@ -842,6 +993,54 @@ export class CartDrawerComponent {
     }
     this.formError.set('');
     this.view.set('checkout');
+    void this.auth.loadAddresses().then((list) => {
+      if (list.length > 0) {
+        const def = list.find((a) => a.isDefault) ?? list[0];
+        this.selectSavedAddress(def);
+      } else {
+        this.showNewAddressForm.set(true);
+      }
+    });
+  }
+
+  selectSavedAddress(addr: SavedAddress): void {
+    this.selectedAddressId.set(addr.id);
+    this.showNewAddressForm.set(false);
+    this.fullName = addr.fullName;
+    this.phone = addr.phone;
+    this.pincode = addr.pincode;
+    this.city = addr.city;
+    this.address = addr.address;
+  }
+
+  toggleNewAddressForm(): void {
+    const next = !this.showNewAddressForm();
+    this.showNewAddressForm.set(next);
+    if (next) {
+      const currentUser = this.auth.user();
+      this.fullName = currentUser?.name ?? '';
+      this.phone = currentUser?.phone ?? '';
+      this.pincode = '';
+      this.city = '';
+      this.address = '';
+    } else if (this.auth.addresses().length > 0) {
+      const def = this.auth.addresses().find((a) => a.isDefault) ?? this.auth.addresses()[0];
+      this.selectSavedAddress(def);
+    }
+  }
+
+  removeSavedAddress(addressId: string, event: Event): void {
+    event.stopPropagation();
+    void this.auth.deleteAddress(addressId).then((list) => {
+      if (this.selectedAddressId() === addressId) {
+        if (list.length > 0) {
+          this.selectSavedAddress(list[0]);
+        } else {
+          this.selectedAddressId.set(null);
+          this.showNewAddressForm.set(true);
+        }
+      }
+    });
   }
 
   async submitOrder(): Promise<void> {
@@ -873,8 +1072,21 @@ export class CartDrawerComponent {
         paymentMethod: this.paymentMethod(),
       });
 
-      this.latestOrder.set(order);
-      this.view.set('receipt');
+      if (this.saveForFuture && (this.showNewAddressForm() || this.auth.addresses().length === 0)) {
+        void this.auth.saveAddress({
+          label: this.addressLabel,
+          fullName: this.fullName.trim(),
+          phone: cleanPhone,
+          pincode: cleanPin,
+          city: this.city.trim(),
+          address: this.address.trim(),
+          isDefault: this.auth.addresses().length === 0,
+        });
+      }
+
+      this.view.set('bag');
+      this.cart.closeDrawer();
+      void this.router.navigate(['/order-confirmed', order.orderId]);
     } catch (err: unknown) {
       const msg =
         (err as { error?: { detail?: string }; message?: string })?.error?.detail ||

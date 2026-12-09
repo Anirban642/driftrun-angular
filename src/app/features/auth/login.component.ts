@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { TransitionService } from '../../core/services/transition.service';
 
 @Component({
   selector: 'app-login',
@@ -50,7 +51,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form class="auth-form" (ngSubmit)="submit()">
           @if (mode() === 'register') {
-            <label class="field">
+            <label class="field" animate.enter="field-enter" animate.leave="field-leave">
               <span class="field__label display-type">FULL NAME *</span>
               <input
                 type="text"
@@ -61,7 +62,7 @@ import { AuthService } from '../../core/services/auth.service';
               />
             </label>
 
-            <label class="field">
+            <label class="field" animate.enter="field-enter" animate.leave="field-leave">
               <span class="field__label display-type">INDIAN MOBILE (+91) *</span>
               <input
                 type="tel"
@@ -128,7 +129,7 @@ import { AuthService } from '../../core/services/auth.service';
     .auth-card {
       width: min(460px, 100%);
       border: 1.5px solid var(--color-ink);
-      background: #FAF6EE;
+      background: var(--color-cream);
       padding: var(--space-6);
       display: flex;
       flex-direction: column;
@@ -166,11 +167,30 @@ import { AuthService } from '../../core/services/auth.service';
       font-size: 11px;
       background: var(--color-cream);
       cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
     }
 
     .auth-tabs button.is-active {
       background: var(--color-sky);
       font-weight: 800;
+    }
+
+    .field-enter {
+      animation: fieldIn 180ms var(--ease-out-expo) both;
+    }
+
+    .field-leave {
+      animation: fieldOut 130ms ease-in both;
+    }
+
+    @keyframes fieldIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fieldOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-4px); }
     }
 
     .auth-form {
@@ -230,6 +250,7 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly transition = inject(TransitionService);
 
   readonly mode = signal<'login' | 'register'>('login');
   readonly loading = signal<boolean>(false);
@@ -250,6 +271,9 @@ export class LoginComponent {
     this.loading.set(true);
 
     try {
+      this.transition.showLoading(
+        this.mode() === 'register' ? 'CREATING ACCOUNT...' : 'SIGNING IN...'
+      );
       if (this.mode() === 'register') {
         const cleanPhone = this.phone.replace(/\D/g, '');
         if (!this.name.trim() || cleanPhone.length !== 10) {
@@ -276,6 +300,7 @@ export class LoginComponent {
       const detail = (err as { error?: { detail?: string } })?.error?.detail;
       this.errorMsg.set(detail || 'Authentication failed. Ensure FastAPI and MongoDB are running.');
     } finally {
+      this.transition.hideLoading();
       this.loading.set(false);
     }
   }

@@ -10,7 +10,7 @@ export const OFFCUT_01: ShoeProduct = {
   weightGrams: 310,
   dropMm: 8,
   stickerText: 'NEW BATCH',
-  heroImageUrl: '/assets/shoes/offcut-01-hero.jpg',
+  heroImageUrl: '/assets/shoes/preview-top.webp',
   sizes: [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13],
   colorways: [
     {
@@ -22,7 +22,8 @@ export const OFFCUT_01: ShoeProduct = {
       upperHex: '#E43819',
       accentHex: '#F4EFE6',
       soleHex: '#E5DEC9',
-      imageUrl: '/assets/shoes/drop-tomato.png',
+      imageUrl: '/assets/shoes/offcut-01-tomato.webp',
+      dropImageUrl: '/assets/shoes/drop-tomato.webp',
     },
     {
       id: 'cobalt',
@@ -33,7 +34,8 @@ export const OFFCUT_01: ShoeProduct = {
       upperHex: '#1E40AF',
       accentHex: '#D8CFC0',
       soleHex: '#E5DEC9',
-      imageUrl: '/assets/shoes/drop-cobalt.png',
+      imageUrl: '/assets/shoes/offcut-01-cobalt.webp',
+      dropImageUrl: '/assets/shoes/drop-cobalt.webp',
     },
     {
       id: 'moss',
@@ -44,7 +46,8 @@ export const OFFCUT_01: ShoeProduct = {
       upperHex: '#4A6337',
       accentHex: '#EFE9DD',
       soleHex: '#E5DEC9',
-      imageUrl: '/assets/shoes/drop-moss.png',
+      imageUrl: '/assets/shoes/offcut-01-moss.webp',
+      dropImageUrl: '/assets/shoes/drop-moss.webp',
     },
   ],
   specs: [

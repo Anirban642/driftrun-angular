@@ -1,348 +1,278 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { ButtonComponent } from '../../shared/components/button/button.component';
-import { StickerComponent } from '../../shared/components/sticker/sticker.component';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { StitchLineComponent } from '../../shared/components/stitch-line/stitch-line.component';
 
 interface FaqItem {
+  readonly cat: 'SIZING' | 'ORDERS' | 'PAYMENTS';
   readonly q: string;
   readonly a: string;
 }
 
+const FAQS: readonly FaqItem[] = [
+  {
+    cat: 'SIZING',
+    q: 'How do I pick my US size for Offcut 01?',
+    a: 'Offcut 01 runs true to US men’s sizing. If you are between sizes or have wide feet, go half a size up.',
+  },
+  {
+    cat: 'PAYMENTS',
+    q: 'What payment methods are accepted?',
+    a: 'UPI / QR, Credit & Debit Cards via Razorpay, and Cash on Delivery (COD) across serviceable Indian pincodes.',
+  },
+  {
+    cat: 'PAYMENTS',
+    q: 'How does the DRIFT50 promo code work?',
+    a: 'Apply DRIFT50 in the bag drawer when your subtotal is ₹2,500 or more to unlock 50% off.',
+  },
+  {
+    cat: 'ORDERS',
+    q: 'Can I cancel my order after placing it?',
+    a: 'Yes. Visit /account and click Cancel Order before dispatch. Stock is restored automatically.',
+  },
+];
+
 @Component({
   selector: 'app-faq',
   standalone: true,
-  imports: [ButtonComponent, StickerComponent],
+  imports: [FormsModule, RouterLink, StitchLineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <article class="faq-page" aria-labelledby="faq-heading">
-      <!-- Header -->
-      <header class="faq-hero">
-        <div class="container">
-          <div class="faq-hero__meta">
-            <span>SUPPORT &amp; POLICIES</span>
-            <span>ALL-INDIA DISPATCH &bull; 15-DAY RETURNS</span>
-          </div>
-          <div class="faq-hero__row">
-            <h1 id="faq-heading" class="faq-hero__title display-type">FAQ &amp;<br />DELIVERY.</h1>
-            <app-sticker text="PAN-INDIA SHIPPING" />
-          </div>
-        </div>
-      </header>
+    <section class="faq-hero">
+      <span class="faq-kicker display-type">HELP DESK</span>
+      <h1 class="faq-title display-type">FREQUENTLY ASKED</h1>
+      <input
+        type="search"
+        class="faq-search"
+        placeholder="Search sizing, DRIFT50, Razorpay, cancellation..."
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+      <div class="faq-chips">
+        @for (cat of categories; track cat) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeCat() === cat"
+            class="faq-chip display-type"
+            [class.is-active]="activeCat() === cat"
+            (click)="activeCat.set(cat)"
+          >
+            {{ cat }}
+          </button>
+        }
+      </div>
+    </section>
 
-      <!-- All-India Delivery, Return & Refund Policy Grid -->
-      <section class="policy-section" aria-labelledby="policy-heading">
-        <div class="container">
-          <div class="policy-section__head">
-            <span class="kicker">SHIPPING, RETURNS &amp; REFUNDS</span>
-            <h2 id="policy-heading" class="section-title display-type">ALL-INDIA DELIVERY &amp; RETURN POLICY.</h2>
-          </div>
+    <app-stitch-line />
 
-          <div class="policy-grid">
-            <div class="policy-card">
-              <span class="policy-card__num display-type">01</span>
-              <h3 class="policy-card__title">All-India Free Express Shipping</h3>
-              <p class="policy-card__copy">
-                Complimentary tracked courier delivery across 26,000+ Indian PIN codes via BlueDart and Delhivery. Metro cities (Bengaluru, Mumbai, Delhi NCR, Kolkata, Chennai, Hyderabad, Pune) arrive in <strong>2&ndash;3 business days</strong>; rest of India in <strong>4&ndash;6 business days</strong>.
-              </p>
-            </div>
+    <section class="faq-body">
+      @for (item of filtered(); track item.q) {
+        <article class="faq-card" animate.enter="faq-enter" animate.leave="faq-leave">
+          <button
+            type="button"
+            class="faq-card__q display-type"
+            [attr.aria-expanded]="openFaqs().has(item.q)"
+            (click)="toggleFaq(item.q)"
+          >
+            <span>{{ item.q }}</span>
+            <span class="faq-card__cat">{{ item.cat }}</span>
+          </button>
+          @if (openFaqs().has(item.q)) {
+            <p class="faq-card__a" animate.enter="accordion-enter" animate.leave="accordion-leave">
+              {{ item.a }}
+            </p>
+          }
+        </article>
+      } @empty {
+        <p class="faq-empty">No matching questions. Try another keyword or reach out on Contact.</p>
+      }
 
-            <div class="policy-card">
-              <span class="policy-card__num display-type">02</span>
-              <h3 class="policy-card__title">15-Day Doorstep Exchange &amp; Return</h3>
-              <p class="policy-card__copy">
-                Wrong size? Request a free doorstep pickup within <strong>15 days</strong> of delivery. Pairs must be unworn outdoors, with original box, tissue wrap, and extra laces intact.
-              </p>
-            </div>
-
-            <div class="policy-card">
-              <span class="policy-card__num display-type">03</span>
-              <h3 class="policy-card__title">48-Hour Instant Refund Guarantee</h3>
-              <p class="policy-card__copy">
-                Once our courier scans your return pickup, refunds are processed within <strong>48 hours</strong> directly to your original UPI ID, credit/debit card, or net-banking account with zero restocking deductions.
-              </p>
-            </div>
-
-            <div class="policy-card">
-              <span class="policy-card__num display-type">04</span>
-              <h3 class="policy-card__title">Cash on Delivery &amp; GST Invoice</h3>
-              <p class="policy-card__copy">
-                UPI, Cards, NetBanking, and Cash on Delivery (COD) are supported across India. Every order ships with a GST-compliant tax invoice and 6-month sole &amp; stitching warranty.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ Accordion -->
-      <section class="faq-section" aria-labelledby="questions-heading">
-        <div class="container">
-          <div class="faq-section__head">
-            <div>
-              <span class="kicker">COMMON QUESTIONS</span>
-              <h2 id="questions-heading" class="section-title display-type">FREQUENTLY ASKED.</h2>
-            </div>
-            <app-button size="sm" routerLink="/contact">Ask the studio</app-button>
-          </div>
-
-          <div class="faq-list">
-            @for (item of faqs; track item.q; let i = $index) {
-              <div class="faq-item">
-                <button
-                  type="button"
-                  class="faq-item__btn"
-                  [attr.aria-expanded]="openIndex() === i"
-                  (click)="toggle(i)"
-                >
-                  <span>{{ item.q }}</span>
-                  <span class="faq-item__icon display-type">{{ openIndex() === i ? '−' : '+' }}</span>
-                </button>
-                @if (openIndex() === i) {
-                  <p class="faq-item__ans">{{ item.a }}</p>
-                }
-              </div>
-            }
-          </div>
-        </div>
-      </section>
-    </article>
+      <div class="faq-cta">
+        <span class="display-type">STILL NEED HELP?</span>
+        <a routerLink="/contact" class="faq-btn display-type">SEND A POSTCARD →</a>
+      </div>
+    </section>
   `,
   styles: `
-    .faq-page {
-      background: var(--color-cream);
-      color: var(--color-ink);
-    }
-
-    .container {
-      width: 100%;
-      max-width: 1440px;
-      margin: 0 auto;
-      padding-left: var(--gutter-mobile);
-      padding-right: var(--gutter-mobile);
-    }
-
-    @media (min-width: 810px) {
-      .container {
-        padding-left: var(--gutter-tablet);
-        padding-right: var(--gutter-tablet);
-      }
-    }
-
-    @media (min-width: 1440px) {
-      .container {
-        padding-left: var(--gutter-desktop);
-        padding-right: var(--gutter-desktop);
-      }
-    }
-
     .faq-hero {
-      background: var(--color-sky);
-      border-bottom: 1px solid var(--color-ink);
-      padding-top: var(--space-8);
-      padding-bottom: var(--space-12);
-    }
-
-    @media (min-width: 1440px) {
-      .faq-hero {
-        padding-top: var(--space-10);
-        padding-bottom: var(--space-16);
-      }
-    }
-
-    .faq-hero__meta {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      margin-bottom: var(--space-6);
-    }
-
-    .faq-hero__row {
+      padding: clamp(36px, 6vw, 72px) clamp(16px, 4vw, 64px);
+      background: var(--color-cream);
+      border-bottom: 1.5px solid var(--color-ink);
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-4);
+      gap: 14px;
     }
 
-    @media (min-width: 810px) {
-      .faq-hero__row {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: flex-end;
-      }
-    }
-
-    .faq-hero__title {
-      font-size: clamp(38px, 6vw, 82px);
-      line-height: 0.94;
-      letter-spacing: -0.025em;
-    }
-
-    .kicker {
-      display: block;
+    .faq-kicker {
       font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      margin-bottom: 6px;
+      letter-spacing: 0.12em;
+      color: var(--workshop-accent, var(--color-tomato));
     }
 
-    .section-title {
-      font-size: clamp(24px, 3.2vw, 42px);
-      line-height: 0.98;
+    .faq-title {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 60px);
+      line-height: 0.95;
     }
 
-    /* All-India Policy Section */
-    .policy-section {
-      padding-top: var(--space-12);
-      padding-bottom: var(--space-12);
-      border-bottom: 1px solid var(--color-ink);
+    .faq-search {
+      max-width: 480px;
+      padding: 12px 14px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      font-size: 14px;
     }
 
-    @media (min-width: 1440px) {
-      .policy-section {
-        padding-top: var(--space-16);
-        padding-bottom: var(--space-16);
-      }
+    .faq-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
-    .policy-section__head {
-      margin-bottom: var(--space-8);
+    .faq-chip {
+      padding: 7px 12px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-cream);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
     }
 
-    .policy-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--space-5);
+    .faq-chip.is-active {
+      background: var(--color-ink);
+      color: var(--color-cream);
     }
 
-    @media (min-width: 810px) {
-      .policy-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (min-width: 1440px) {
-      .policy-grid {
-        grid-template-columns: repeat(4, 1fr);
-      }
-    }
-
-    .policy-card {
-      border: 1px solid var(--color-ink);
-      padding: var(--space-6);
+    .faq-body {
+      padding: clamp(28px, 5vw, 56px) clamp(16px, 4vw, 64px);
       background: var(--color-cream);
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
+      gap: 12px;
+      max-width: 820px;
     }
 
-    .policy-card__num {
-      font-size: 12px;
-      color: var(--color-tomato-deep);
+    .faq-card {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      background: var(--color-cream);
     }
 
-    .policy-card__title {
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 1.25;
-    }
-
-    .policy-card__copy {
-      font-size: 13px;
-      line-height: 1.6;
-      opacity: 0.92;
-    }
-
-    /* FAQ Accordion */
-    .faq-section {
-      padding-top: var(--space-12);
-      padding-bottom: var(--space-16);
-    }
-
-    @media (min-width: 1440px) {
-      .faq-section {
-        padding-top: var(--space-16);
-        padding-bottom: var(--space-16);
-      }
-    }
-
-    .faq-section__head {
+    .faq-card__q {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: var(--space-4);
-      margin-bottom: var(--space-8);
-    }
-
-    .faq-list {
-      border-top: 1px solid var(--color-ink);
-    }
-
-    .faq-item {
-      border-bottom: 1px solid var(--color-ink);
-    }
-
-    .faq-item__btn {
       width: 100%;
-      padding: 20px 8px;
-      display: flex;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
       justify-content: space-between;
       align-items: center;
-      gap: var(--space-4);
-      font-size: 15px;
-      font-weight: 700;
-      text-align: left;
-      transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
-    }
-
-    .faq-item__btn:hover {
-      background: rgba(28, 27, 26, 0.04);
-      color: var(--color-tomato-deep);
-    }
-
-    .faq-item__icon {
-      font-size: 16px;
-      flex-shrink: 0;
-    }
-
-    .faq-item__ans {
-      padding: 0 8px 22px;
+      gap: 12px;
       font-size: 14px;
-      line-height: 1.65;
-      max-width: 72ch;
-      opacity: 0.92;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .faq-enter {
+      animation: faqIn 220ms var(--ease-out-expo) both;
+    }
+
+    .faq-leave {
+      animation: faqOut 150ms ease-in both;
+    }
+
+    .accordion-enter {
+      animation: accordionIn 220ms var(--ease-out-expo) both;
+    }
+
+    .accordion-leave {
+      animation: accordionOut 140ms ease-in both;
+    }
+
+    @keyframes faqIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes faqOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-4px); }
+    }
+
+    @keyframes accordionIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes accordionOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-3px); }
+    }
+
+    .faq-card__cat {
+      font-size: 10px;
+      padding: 2px 6px;
+      border: 1px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+    }
+
+    .faq-card__a {
+      margin: 10px 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .faq-cta {
+      margin-top: 20px;
+      padding: 20px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--workshop-soft, #F7DFDA);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .faq-btn {
+      padding: 10px 16px;
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-ink);
+      color: var(--color-cream);
+      font-size: 12px;
+      text-decoration: none;
     }
   `,
 })
 export class FaqComponent {
-  readonly openIndex = signal<number | null>(0);
+  readonly categories = ['ALL', 'SIZING', 'ORDERS', 'PAYMENTS'] as const;
+  readonly activeCat = signal<string>('ALL');
+  readonly query = signal<string>('');
+  readonly openFaqs = signal<ReadonlySet<string>>(new Set());
 
-  readonly faqs: readonly FaqItem[] = [
-    {
-      q: 'How does Offcut 01 fit compared to standard sneaker sizing?',
-      a: 'Offcut 01 runs true to standard US/UK sneaker length with a slightly roomier forefoot last. If you are between sizes or prefer thick studio socks, choose half a size up.',
-    },
-    {
-      q: 'How long does delivery take across India?',
-      a: 'Orders dispatch within 24 hours. Metro cities receive parcels in 2–3 business days, while Tier-2 and Tier-3 PIN codes across India are delivered in 4–6 business days with live SMS & WhatsApp tracking.',
-    },
-    {
-      q: 'How do I initiate a size exchange or full refund?',
-      a: 'Open Contact or reply to your order email within 15 days of delivery with your order ID. Our courier picks up the pair from your doorstep at zero cost, and exchanges ship immediately or refunds settle within 48 hours.',
-    },
-    {
-      q: 'How should I clean the suede and open-cell mesh panels?',
-      a: 'Use a dry soft-bristle suede brush on the mudguard and heel counter after dusty walks. For the breathable chalk mesh, dab gently with cold water and mild soap—avoid machine washing or direct heat drying.',
-    },
-    {
-      q: 'Are there extra laces included in the box?',
-      a: 'Yes. Every pair of Offcut 01 comes laced in Chalk flat woven cotton laces plus a second tonal pair inside the box.',
-    },
-  ];
+  readonly filtered = computed(() => {
+    const cat = this.activeCat();
+    const q = this.query().trim().toLowerCase();
+    return FAQS.filter((item) => {
+      const catMatch = cat === 'ALL' || item.cat === cat;
+      const qMatch =
+        !q || item.q.toLowerCase().includes(q) || item.a.toLowerCase().includes(q);
+      return catMatch && qMatch;
+    });
+  });
 
-  toggle(index: number): void {
-    this.openIndex.update((cur) => (cur === index ? null : index));
+  toggleFaq(question: string): void {
+    this.openFaqs.update((open) => {
+      const next = new Set(open);
+      if (next.has(question)) next.delete(question);
+      else next.add(question);
+      return next;
+    });
   }
 }

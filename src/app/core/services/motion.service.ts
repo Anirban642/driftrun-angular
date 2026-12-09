@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, NgZone, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, effect, inject, signal } from '@angular/core';
 export type FrameCallback = (timeMs: number, deltaMs: number) => void;
 
 @Injectable({ providedIn: 'root' })
@@ -12,12 +12,30 @@ export class MotionService {
   readonly motionEnabled = signal<boolean>(true);
 
   constructor() {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.motionEnabled.set(!preference.matches);
+      const onPreferenceChange = (event: MediaQueryListEvent): void => {
+        this.motionEnabled.set(!event.matches);
+      };
+      const supportsEventListener = typeof preference.addEventListener === 'function';
+      if (supportsEventListener) preference.addEventListener('change', onPreferenceChange);
+      else preference.addListener(onPreferenceChange);
+      this.destroyRef.onDestroy(() => {
+        if (supportsEventListener) preference.removeEventListener('change', onPreferenceChange);
+        else preference.removeListener(onPreferenceChange);
+      });
+    }
+    effect(() => {
+      if (this.motionEnabled() && this.subscribers.size > 0) this.startLoop();
+      else if (!this.motionEnabled()) this.stopLoop();
+    });
     this.destroyRef.onDestroy(() => this.stopLoop());
   }
 
   registerFrameCallback(cb: FrameCallback): () => void {
     this.subscribers.add(cb);
-    if (this.subscribers.size === 1) this.startLoop();
+    if (this.subscribers.size === 1 && this.motionEnabled()) this.startLoop();
     return () => {
       this.subscribers.delete(cb);
       if (this.subscribers.size === 0) this.stopLoop();

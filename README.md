@@ -36,6 +36,19 @@ ng build
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## Frontend-only deployment
+
+Build and publish only the Angular frontend:
+
+```bash
+npm ci
+npm run build
+```
+
+Set your static host's publish directory to `dist/oddhour/browser` and configure SPA fallback so unknown paths serve `/index.html`. Do not publish the repository root or the `backend/` directory. This does not start or deploy the backend.
+
+The frontend currently calls `http://localhost:8000/api`; account, inventory, and checkout requests need a reachable API to work on a public deployment. The static storefront and its animations can be deployed independently. Animations honor the device's reduced-motion preference, so they are intentionally minimized when that accessibility setting is enabled.
+
 ## Running unit tests
 
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
